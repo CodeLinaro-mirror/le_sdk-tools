@@ -714,60 +714,46 @@ COPY --from=qimsdk_build /mnt/work/downloads/debs ${QIMSDK_DEB_DIR}
 #    leaves the deploy image without the protobuf runtime, so both plugins fail to load with
 #    "libprotobuf.so.32: cannot open shared object file". The soname is version tied, so this
 #    package name has to be revisited whenever the Debian protobuf major version changes.
+#  HTTPS for the QLI archive:     ca-certificates
 RUN apt-get update                                                                              && \
     DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC apt-get install -y --no-install-recommends           \
             adduser gosu bash-completion nano libhiredis1.1.0 ${QIMSDK_DEB_DIR}/*.deb              \
             gstreamer1.0-tools libgstrtspserver-1.0-0 libopencv-imgproc410 libxv1                  \
             gstreamer1.0-nice libpulse0 librdkafka1 gstreamer1.0-plugins-ugly gir1.2-gst-1.0       \
-            mesa-vulkan-drivers libyaml-cpp0.8 libprotobuf32t64                                 && \
+            mesa-vulkan-drivers libyaml-cpp0.8 libprotobuf32t64 ca-certificates                 && \
+    update-ca-certificates                                                                      && \
     apt -y upgrade                                                                              && \
     apt-get autoremove -y                                                                       && \
     apt-get clean                                                                               && \
     rm -rf /var/lib/apt/lists* /var/tmp/*                                                       && \
     rm -rf ${QIMSDK_DEB_DIR}
 
-# Add QTI PPA and install QTI dependencies
-#  gpg curl:                        install PPA
-#  qcom-adreno1:                    adreno
-
-RUN DEBIAN_FRONTEND=noninteractive apt-get update                                               && \
-    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends gpg curl             \
-            ca-certificates                                                                     && \
-    update-ca-certificates                                                                      && \
-    install -d -m 0700 /var/lib/apt/gnupg                                                       && \
-    install -d -m 0755 /etc/apt/keyrings                                                        && \
-    curl -fsSL "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x33EF0ACBC6FE252590ABBAF21C70EB0C444248D7" | \
-            env GNUPGHOME=/var/lib/apt/gnupg gpg --dearmor                                         \
-            -o /etc/apt/keyrings/qcom-ppa.gpg                                                   && \
-    echo "deb [signed-by=/etc/apt/keyrings/qcom-ppa.gpg] https://ppa.launchpadcontent.net/ubuntu-qcom-iot/qcom-ppa/ubuntu noble main" \
-            > /etc/apt/sources.list.d/qcom-ppa.list                                             && \
-    apt update                                                                                  && \
-    DEBIAN_FRONTEND=noninteractive apt install -y --no-install-recommends                          \
-            qcom-adreno1                                                                        && \
-    apt-get autoremove -y                                                                       && \
-    apt-get clean                                                                               && \
-    rm -rf /var/lib/apt/lists* /var/tmp/*                                                       && \
-    rm -f /etc/profile.d/qcom-adreno-profile.sh /usr/lib/qcom-adreno-vars.sh
-
 # Add the QLI Debian archive configuration for deploy-stage package installation.
 COPY apt/ /etc/apt/
 
 # Reuse the QLI archive signing key fetched in the build stage and install QLI archive runtime
 #   packages.
-# Smartvenc: libqimsdk-smartvenc1
-# FastCV:    libfastcvopt1, qcom-fastcv-binaries
-# FastRPC:   libfastrpc1
+# Smartvenc:                    libqimsdk-smartvenc1
+# FastCV:                       libfastcvopt1, qcom-fastcv-binaries
+# FastRPC:                      libfastrpc1
+# Adreno packages per API:      adreno-common adreno-egl1 adreno-gles1
+#                                 adreno-gles2 adreno-vulkan-icd adreno-opencl-icd
+# Adreno depends on：           libgbm-msm1
 # NOTE: libfastrpc1 is already pulled in as a dependency of libfastcvopt1, but QNN/SNPE need it
-# on their own, so it is listed explicitly instead of relying on FastCV to bring it in.
-# The QAIRT HTP/DSP stubs record the unversioned 'libcdsprpc.so' as NEEDED, which only
-# libfastrpc-dev ships; a symlink is created instead to keep the dev package out of the image.
+#   on their own, so it is listed explicitly instead of relying on FastCV to bring it in.
+#   The QAIRT HTP/DSP stubs record the unversioned 'libcdsprpc.so' as NEEDED, which only
+#   libfastrpc-dev ships; a symlink is created instead to keep the dev package out of the image.
 COPY --from=qimsdk_build /etc/apt/keyrings/qli-archive-keyring.asc                                 \
             /etc/apt/keyrings/qli-archive-keyring.asc
 RUN DEBIAN_FRONTEND=noninteractive apt-get update                                               && \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends                      \
             libqimsdk-smartvenc1 libfastcvopt1 qcom-fastcv-binaries libfastrpc1                    \
-            userspace-resource-manager userspace-resource-manager-extensions                    && \
+            userspace-resource-manager userspace-resource-manager-extensions                       \
+            adreno-common adreno-egl1 adreno-gles1 adreno-gles2 adreno-vulkan-icd                  \
+            adreno-opencl-icd libgbm-msm1                                                       && \
     ln -sf /usr/lib/aarch64-linux-gnu/libcdsprpc.so.1 /usr/lib/aarch64-linux-gnu/libcdsprpc.so  && \
+    echo /usr/lib/aarch64-linux-gnu/adreno > /etc/ld.so.conf.d/adreno.conf                      && \
+    ldconfig                                                                                    && \
     apt-get autoremove -y                                                                       && \
     apt-get clean                                                                               && \
     rm -rf /var/lib/apt/lists* /var/tmp/*
@@ -833,7 +819,7 @@ ENV PIPEWIRE_SOCKET=${XDG_RUNTIME_DIR}/pipewire/pipewire-0
 ENV CAMERA_SOCKET=/run/cam_server/le_camera_socket
 ENV WAYLAND_DISPLAY=wayland-0
 ENV DISPLAY_SOCKET=${XDG_RUNTIME_DIR}/${WAYLAND_DISPLAY}
-ENV OCL_ICD_FILENAMES=/usr/lib/aarch64-linux-gnu/libOpenCL_adreno.so.1
+ENV OCL_ICD_FILENAMES=/usr/lib/aarch64-linux-gnu/adreno/libadreno-OpenCL.so.1
 ENV GST_DEBUG_NO_COLOR=1
 ENV GST_DEBUG=2
 ENV GST_PLUGIN_SCANNER=/usr/lib/aarch64-linux-gnu/gstreamer1.0/gstreamer-1.0/gst-plugin-scanner
