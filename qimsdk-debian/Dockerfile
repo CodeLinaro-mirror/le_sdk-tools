@@ -476,47 +476,20 @@ RUN cd "${QIMSDK_DOWNLOAD_DIR}"                                                 
     cp ./src/.libs/libcdsprpc.so* ${QIMSDK_INSTALL_DIR}/usr/lib/                                && \
     aarch64-linux-gnu-strip ${QIMSDK_INSTALL_DIR}/usr/lib/libcdsprpc.so*
 
-# Download prebuilt libraries for the Smart Video Encoder control algorithm and copy them to the target and build container
-ENV SMART_VENC_BUILD_DATE="260814"
-ENV SMART_VENC_VERSION="1.0.4"
-RUN wget -t 2 -T 30 -P ${QIMSDK_DOWNLOAD_DIR}                                                      \
-    https://qartifactory-edge.qualcomm.com/artifactory/qsc_releases/software/chip/component/iot-core-algs.lnx.0.0/${SMART_VENC_BUILD_DATE}/prebuilt_trixie/qimsdk-smartvenc_${SMART_VENC_VERSION}_arm64.tar.gz && \
-    cd ${QIMSDK_DOWNLOAD_DIR}                                                                   && \
-    tar xvf qimsdk-smartvenc_${SMART_VENC_VERSION}_arm64.tar.gz                                 && \
-    cp -r qimsdk-smartvenc-${SMART_VENC_VERSION}/libqimsdk-smartvenc1/arm64/usr /               && \
-    cp -r qimsdk-smartvenc-${SMART_VENC_VERSION}/libqimsdk-smartvenc-dev/arm64/usr /            && \
-    cp -r qimsdk-smartvenc-${SMART_VENC_VERSION}/libqimsdk-smartvenc1/arm64/usr                    \
-        ${QIMSDK_INSTALL_DIR}/                                                                  && \
-    rm -rf qimsdk-smartvenc-${SMART_VENC_VERSION} qimsdk-smartvenc_*_arm64.tar.gz
+# Add the QLI Debian archive configuration for build-stage package installation.
+COPY apt/ /etc/apt/
 
-# Download prebuilt libraries for the Qualcomm FastCV library and copy them to the target container
-ENV FASTCV_BUILD_DATE="260222"
-ENV FASTCV_PACKAGE_NAME="qcom-fastcv-binaries"
-ENV FASTCV_VERSION="1.8.5"
-ENV FASTCV_ARCH="armv8a"
-RUN wget -t 2 -T 30 -P ${QIMSDK_DOWNLOAD_DIR}                                                      \
-    https://qartifactory-edge.qualcomm.com/artifactory/qsc_releases/software/chip/component/computervision-fastcv.qclinux.0.1/${FASTCV_BUILD_DATE}/prebuilt_yocto/${FASTCV_PACKAGE_NAME}_${FASTCV_VERSION}_${FASTCV_ARCH}.tar.gz && \
-    cd ${QIMSDK_DOWNLOAD_DIR}                                                                   && \
-    mkdir -p ${QIMSDK_DOWNLOAD_DIR}/fastcv                                                      && \
-    tar xvf ${FASTCV_PACKAGE_NAME}_${FASTCV_VERSION}_${FASTCV_ARCH}.tar.gz -C fastcv            && \
-    cp ${QIMSDK_DOWNLOAD_DIR}/fastcv/usr/lib/dsp/cdsp/cv/v65/TALOS_MOOREA/*.so                     \
-            ${QIMSDK_V66_CDSP_DIR}/                                                             && \
-    cp ${QIMSDK_DOWNLOAD_DIR}/fastcv/usr/lib/dsp/cdsp/cv/v68/KODIAK/*.so                           \
-            ${QIMSDK_V68_CDSP_DIR}/                                                             && \
-    cp ${QIMSDK_DOWNLOAD_DIR}/fastcv/usr/lib/dsp/cdsp/cv/v73/LEMANS/*.so                           \
-            ${QIMSDK_V73_CDSP_DIR}/                                                             && \
-    cp ${QIMSDK_DOWNLOAD_DIR}/fastcv/usr/lib/dsp/cdsp/cv/v75/MONACO/*.so                           \
-            ${QIMSDK_V75_CDSP_DIR}/                                                             && \
-    cp ${QIMSDK_DOWNLOAD_DIR}/fastcv/usr/lib/libfastcvopt.so.1.8.0 ${QIMSDK_INSTALL_LIB_DIR}/   && \
-    cp ${QIMSDK_DOWNLOAD_DIR}/fastcv/usr/lib/libfastcvdsp_stub.so.1.8.0                            \
-            ${QIMSDK_INSTALL_LIB_DIR}/                                                          && \
-    cp -d ${QIMSDK_DOWNLOAD_DIR}/fastcv/usr/lib/libfastcvopt.so.1 ${QIMSDK_INSTALL_LIB_DIR}/    && \
-    cp -d ${QIMSDK_DOWNLOAD_DIR}/fastcv/usr/lib/libfastcvopt.so ${QIMSDK_INSTALL_LIB_DIR}/      && \
-    cp -d ${QIMSDK_DOWNLOAD_DIR}/fastcv/usr/lib/libfastcvdsp_stub.so.1                             \
-            ${QIMSDK_INSTALL_LIB_DIR}/                                                          && \
-    cp -d ${QIMSDK_DOWNLOAD_DIR}/fastcv/usr/lib/libfastcvdsp_stub.so ${QIMSDK_INSTALL_LIB_DIR}/ && \
-    cp -r ${QIMSDK_DOWNLOAD_DIR}/fastcv/usr/include/fastcv /usr/include/                        && \
-    rm -rf fastcv ${FASTCV_PACKAGE_NAME}_${FASTCV_VERSION}_${FASTCV_ARCH}.tar.gz
+# Fetch the QLI archive signing key and install QLI archive packages.
+# Smartvenc:                    libqimsdk-smartvenc-dev:arm64
+# FastCV:                       libfastcvopt-dev:arm64
+RUN mkdir -p /etc/apt/keyrings                                                                  && \
+    wget -O /etc/apt/keyrings/qli-archive-keyring.asc                                              \
+            https://deb.debusine.qualcomm.com/qualcomm/qli/signing-keys.asc                     && \
+    DEBIAN_FRONTEND=noninteractive apt-get update                                               && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends                      \
+            libqimsdk-smartvenc-dev:arm64 libfastcvopt-dev:arm64                                && \
+    apt-get clean                                                                               && \
+    rm -rf /var/lib/apt/lists* /var/tmp/*
 
 # gst-qti-oss-patches: fetch
 ARG QIMSDK_ARG_GST_QTI_OSS_PATCHES_TAG
@@ -776,6 +749,22 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update                               
     apt-get clean                                                                               && \
     rm -rf /var/lib/apt/lists* /var/tmp/*                                                       && \
     rm -f /etc/profile.d/qcom-adreno-profile.sh /usr/lib/qcom-adreno-vars.sh
+
+# Add the QLI Debian archive configuration for deploy-stage package installation.
+COPY apt/ /etc/apt/
+
+# Reuse the QLI archive signing key fetched in the build stage and install QLI archive runtime
+#   packages.
+# Smartvenc: libqimsdk-smartvenc1
+# FastCV:    libfastcvopt1, qcom-fastcv-binaries
+COPY --from=qimsdk_build /etc/apt/keyrings/qli-archive-keyring.asc                                 \
+            /etc/apt/keyrings/qli-archive-keyring.asc
+RUN DEBIAN_FRONTEND=noninteractive apt-get update                                               && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends                      \
+            libqimsdk-smartvenc1 libfastcvopt1 qcom-fastcv-binaries                             && \
+    apt-get autoremove -y                                                                       && \
+    apt-get clean                                                                               && \
+    rm -rf /var/lib/apt/lists* /var/tmp/*
 
 # Create yaml file specifying directories of dsp skel binaries needed for fastrpc
 RUN mkdir -p /usr/share/qcom/conf.d                                                             && \
