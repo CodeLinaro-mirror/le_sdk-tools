@@ -482,12 +482,13 @@ COPY apt/ /etc/apt/
 # Fetch the QLI archive signing key and install QLI archive packages.
 # Smartvenc:                    libqimsdk-smartvenc-dev:arm64
 # FastCV:                       libfastcvopt-dev:arm64
+# gst-plugin-qmmfsrc:           liburm-dev:arm64
 RUN mkdir -p /etc/apt/keyrings                                                                  && \
     wget -O /etc/apt/keyrings/qli-archive-keyring.asc                                              \
             https://deb.debusine.qualcomm.com/qualcomm/qli/signing-keys.asc                     && \
     DEBIAN_FRONTEND=noninteractive apt-get update                                               && \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends                      \
-            libqimsdk-smartvenc-dev:arm64 libfastcvopt-dev:arm64                                && \
+            libqimsdk-smartvenc-dev:arm64 libfastcvopt-dev:arm64 liburm-dev:arm64               && \
     apt-get clean                                                                               && \
     rm -rf /var/lib/apt/lists* /var/tmp/*
 
@@ -761,7 +762,8 @@ COPY --from=qimsdk_build /etc/apt/keyrings/qli-archive-keyring.asc              
             /etc/apt/keyrings/qli-archive-keyring.asc
 RUN DEBIAN_FRONTEND=noninteractive apt-get update                                               && \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends                      \
-            libqimsdk-smartvenc1 libfastcvopt1 qcom-fastcv-binaries                             && \
+            libqimsdk-smartvenc1 libfastcvopt1 qcom-fastcv-binaries                                \
+            userspace-resource-manager userspace-resource-manager-extensions                    && \
     apt-get autoremove -y                                                                       && \
     apt-get clean                                                                               && \
     rm -rf /var/lib/apt/lists* /var/tmp/*
