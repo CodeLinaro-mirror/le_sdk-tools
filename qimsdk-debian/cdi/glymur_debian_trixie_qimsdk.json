@@ -1,0 +1,99 @@
+{
+  "cdiVersion": "0.7.0",
+  "kind": "qualcomm.com/device",
+  "devices": [
+    {
+      "name": "qimsdk",
+      "containerEdits": {
+        "deviceNodes": [
+          {
+            "path": "/dev/dri/card0",
+            "fileMode": 0660,
+            "uid": 0,
+            "gid": 44
+          },
+          {
+            "path": "/dev/dri/renderD128",
+            "fileMode": 0660,
+            "uid": 0,
+            "gid": 1000
+          },
+          {
+            "path": "/dev/kgsl-3d0",
+            "fileMode": 0660,
+            "uid": 0,
+            "gid": 1000
+          },
+          {
+            "path": "/dev/dma_heap/system",
+            "fileMode": 0660,
+            "uid": 0,
+            "gid": 1000
+          },
+          {
+            "path": "/dev/fastrpc-cdsp",
+            "fileMode": 0660,
+            "uid": 0,
+            "gid": 1000
+          },
+          {
+            "path": "/dev/fastrpc-cdsp-secure",
+            "fileMode": 0660,
+            "uid": 0,
+            "gid": 1000
+          }
+        ],
+        "mounts": [
+          {
+            "hostPath": "/run/user/1000/wayland-0",
+            "containerPath": "/run/wayland-0",
+            "options": [
+              "rbind",
+              "rw"
+            ]
+          },
+          {
+            "hostPath": "/run/user/1000/pulse/native",
+            "containerPath": "/run/pulse/native",
+            "options": [
+              "rbind",
+              "rw"
+            ]
+          },
+          {
+            "hostPath": "/usr/share/hexagon-dsp/glymur/Qualcomm/Glymur-CRD/dsp/cdsp/fastrpc_shell_3",
+            "containerPath": "/usr/lib/dsp/cdsp/fastrpc_shell_3",
+            "options": [
+              "rbind",
+              "rw"
+            ]
+          },
+          {
+            "hostPath": "/usr/share/hexagon-dsp/glymur/Qualcomm/Glymur-CRD/dsp/cdsp/fastrpc_shell_unsigned_3",
+            "containerPath": "/usr/lib/dsp/cdsp/fastrpc_shell_unsigned_3",
+            "options": [
+              "rbind",
+              "rw"
+            ]
+          },
+          {
+            "hostPath": "/usr/share/hexagon-dsp/glymur/Qualcomm/Glymur-CRD/dsp/cdsp/libc++.so.1",
+            "containerPath": "/usr/lib/dsp/cdsp/libc++.so.1",
+            "options": [
+              "rbind",
+              "rw"
+            ]
+          },
+          {
+            "hostPath": "/usr/share/hexagon-dsp/glymur/Qualcomm/Glymur-CRD/dsp/cdsp/libc++abi.so.1",
+            "containerPath": "/usr/lib/dsp/cdsp/libc++abi.so.1",
+            "options": [
+              "rbind",
+              "rw"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

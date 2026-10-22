@@ -145,7 +145,7 @@ _qairt_install_impl() (
 
     # Hexagon DSP skel binaries (runtime and dev)
     local DSP_VERSION
-    for DSP_VERSION in 66 68 73 75; do
+    for DSP_VERSION in 66 68 73 75 81; do
         mkdir -p "${DSP_ROOT}/v${DSP_VERSION}"
         cp "${SDK_DIR}/lib/hexagon-v${DSP_VERSION}/unsigned/"* "${DSP_ROOT}/v${DSP_VERSION}/"
     done
