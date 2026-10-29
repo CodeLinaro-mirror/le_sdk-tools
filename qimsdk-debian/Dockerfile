@@ -63,6 +63,9 @@ RUN {                                                                           
 # build time dependencies, needed for mk-build-deps generation:
 #   equivs, devscripts
 
+# build time dependencies, needed for gst-speaker-framing-doa-example compilation:
+#   libpipewire-0.3-dev:arm64 libspa-0.2-dev:arm64
+
 # Installing required apt packages
 RUN DEBIAN_FRONTEND=noninteractive apt-get update                                               && \
     DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC apt-get install -y --no-install-recommends           \
@@ -75,7 +78,7 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update                               
             libgstrtspserver-1.0-dev:arm64 libmosquitto-dev:arm64 libcairo-dev:arm64               \
             libjson-glib-dev:arm64 libhiredis-dev:arm64 libgstreamer-plugins-bad1.0-dev:arm64      \
             libdrm-dev:arm64 libgraphene-1.0-dev:arm64 opencl-headers:arm64 libdb-dev:arm64        \
-            libyaml-cpp-dev:arm64                                                               && \
+            libyaml-cpp-dev:arm64 libpipewire-0.3-dev:arm64 libspa-0.2-dev:arm64                && \
     apt-get build-dep -a arm64 -y gst-plugins-base1.0 gst-plugins-good1.0                       && \
     apt -y upgrade                                                                              && \
     apt-get autoremove -y                                                                       && \
