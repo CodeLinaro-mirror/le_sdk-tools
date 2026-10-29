@@ -32,6 +32,7 @@ RUN {                                                                           
 #   libgcc-s1:arm64 libstdc++6:arm64
 
 #  Python packages:               python-gi-dev python3.13-dev
+#  Python wheel build frontend:   python3-build python3-venv
 
 # build time dependencies, needed for qimsdk src compilation:
 # qimsdk is not an apt package, its build dependencies needs to be installed manually
@@ -78,7 +79,8 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update                               
             libgstrtspserver-1.0-dev:arm64 libmosquitto-dev:arm64 libcairo-dev:arm64               \
             libjson-glib-dev:arm64 libhiredis-dev:arm64 libgstreamer-plugins-bad1.0-dev:arm64      \
             libdrm-dev:arm64 libgraphene-1.0-dev:arm64 opencl-headers:arm64 libdb-dev:arm64        \
-            libyaml-cpp-dev:arm64 libpipewire-0.3-dev:arm64 libspa-0.2-dev:arm64                && \
+            libyaml-cpp-dev:arm64 libpipewire-0.3-dev:arm64 libspa-0.2-dev:arm64                   \
+            python3-build python3-venv                                                          && \
     apt-get build-dep -a arm64 -y gst-plugins-base1.0 gst-plugins-good1.0                       && \
     apt -y upgrade                                                                              && \
     apt-get autoremove -y                                                                       && \
@@ -111,6 +113,14 @@ RUN mkdir -p ${QIMSDK_V66_CDSP_DIR} ${QIMSDK_V68_CDSP_DIR} ${QIMSDK_V73_CDSP_DIR
 
 # Add qimsdk debug install directory
 ENV QIMSDK_INSTALL_DEBUG_DIR=${QIMSDK_BASE_DIR}/deploy_dbg
+
+# Add qimsdk python wheel build directory
+ENV QIMSDK_PYTHON_WHEEL_BUILD_DIR=${QIMSDK_BASE_DIR}/python-wheel-build
+RUN mkdir -p ${QIMSDK_PYTHON_WHEEL_BUILD_DIR}
+
+# Add output directory for the Python wheels
+ENV QIMSDK_WHEELS_DIR=${QIMSDK_BASE_DIR}/wheels
+RUN mkdir -p ${QIMSDK_WHEELS_DIR}
 
 # Add qimsdk build directory and logs directory
 ENV QIMSDK_BUILD_DIR=${QIMSDK_BASE_DIR}/build
@@ -649,6 +659,9 @@ RUN bash /root/.bashrc qimsdk-apply-patches
 # Call wrapper build function to compile and install gst plugins
 RUN bash /root/.bashrc qimsdk-incremental-build
 
+# Build the Python App Builder and Python example wheels from the fetched qimsdk source
+RUN bash /root/.bashrc qimsdk-build-python-wheels
+
 # Create directory to save deb packages
 RUN mkdir -p ${QIMSDK_DOWNLOAD_DIR}/debs/
 
@@ -936,28 +949,35 @@ CMD ["/bin/bash"]
 FROM qimsdk_deploy_arm64 AS qimsdk_deploy_py_arm64
 
 # Installing dependencies, needed in order for gst python apps to work runtime:
-#  python3 basic dependencies:    python3 python3-pip python3-venv python3-gi pygobject
-#  pygobject dependencies:        gobject-introspection libgirepository-2.0-dev libcairo2-dev
-#                                 python3-dev libgirepository1.0-dev python3-opencv python3-yaml
-#  gstreamer python bindings:     python3-gst-1.0
-# NOTE: The reason for installing dev packages (python3-dev, libcairo2-dev, libgirepository1.0-dev)
-# is that runtime, when executing the pip install command, the pip install for the PyGObject package
-# has a dependency on the pkgconfig files of python, gobject-introspection and cairo. It also has a
-# dependency on python.h headers - These are found in these dev packages.
-# NOTE: 'python3-gst-1.0' must come from apt and NOT from pip - it is a Debian package name with no
-# PyPI equivalent. It provides the gi 'Gst' override module (Gst.Fraction, Gst.ValueArray, the
-# buffer.map() tuple return, ...) which plain PyGObject from PyPI does not ship.
+#  python3, pip and venv:         python3 python3-pip python3-venv
+#  gi, gst and cairo bindings:    python3-gi python3-gst-1.0 python3-cairo
+# NOTE: only what PyPI cannot serve: gi and cairo are source-only there (the image has no compiler)
+#   and gst-1.0 provides the Gst overrides. All other dependencies are fetched from PyPI by pip.
 RUN apt-get update                                                                              && \
     DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC apt-get install -y --no-install-recommends           \
-            python3 python3-dev python3-pip python3-venv python3-gi gobject-introspection          \
-            libgirepository-2.0-dev libcairo2-dev libgirepository1.0-dev python3-gst-1.0           \
-            python3-opencv python3-yaml                                                         && \
+            python3 python3-pip python3-venv python3-gi python3-gst-1.0 python3-cairo           && \
     apt -y upgrade                                                                              && \
     apt-get autoremove -y                                                                       && \
     apt-get clean                                                                               && \
     rm -rf /var/lib/apt/lists* /var/tmp/*
 
-# Switch user to create qimsdk user owned python venv
+# Install into a venv so pip never writes to the apt-managed dist-packages; it needs
+#   --system-site-packages as gi, GstQtiML, _gi_gst_qti and the runtime marker live there.
+ENV QIMSDK_VENV_DIR=/opt/qimsdk-venv
+RUN python3 -m venv --system-site-packages ${QIMSDK_VENV_DIR}
+ENV PATH=${QIMSDK_VENV_DIR}/bin:${PATH}
+
+# Install the wheels built by qimsdk_build; they replace the .py files of the CMake options that
+#   build.sh turns off (see the NOTEs there).
+ENV QIMSDK_WHEELS_DIR=${QIMSDK_BASE_DIR}/wheels
+COPY --from=qimsdk_build /mnt/work/wheels ${QIMSDK_WHEELS_DIR}
+
+# Install by path so no same-named PyPI project can win; their dependencies come from PyPI, except
+#   gi, cairo and the platform-runtime marker, which the system site-packages already satisfy.
+RUN ${QIMSDK_VENV_DIR}/bin/pip install ${QIMSDK_WHEELS_DIR}/*.whl                               && \
+    rm -rf ${QIMSDK_WHEELS_DIR}
+
+# Switch user to create the qimsdk user owned runtime directories
 USER qimsdk
 
 # QIMSDK_PYTHON_LOGS_PATH needed for proper operation of the reference python app builder scripts

@@ -662,6 +662,13 @@ function qimsdk-cmake-build-qimsdk() {
         # Select ENABLE_GST_PLUGIN_BASE=ON untill gst-plugins have their target link library
         #   dependencies properly sorted out and will allow for clean complilation with
         #   ENABLE_GST_PLUGIN_BASE=OFF.
+        # NOTE on Python: the App Builder and the gst-python examples ship as pip wheels (see
+        #   qimsdk-build-python-wheels), so ENABLE_APP_BUILDER_PYTHON and
+        #   ENABLE_GST_PYTHON_EXAMPLES stay at their default OFF.
+        #   ENABLE_GST_PYTHON must stay ON: it installs the native half that no wheel covers
+        #   (_gi_gst_qti, the GstQtiML override) and the qimsdk-platform-runtime marker the
+        #   wheels depend on. That name is on no package index, so without the marker the
+        #   wheel install fails.
         qimsdk-cmake-build ${QIMSDK_SRC_DIR}/qimsdk /usr `
                 `-DPYTHON_SITEPACKAGES_DIR=lib/${PYTHON_DIR}/dist-packages `
                 `-DENABLE_GST_PLUGIN_BASE=ON `
@@ -706,11 +713,9 @@ function qimsdk-cmake-build-qimsdk() {
                 `-DENABLE_GST_PLUGIN_MLTOOLS=ON `
                 `-DENABLE_GST_SAMPLE_APPS=ON `
                 `-DENABLE_GST_SAMPLE_APPS_CAMERA=ON `
-                `-DENABLE_GST_PYTHON_EXAMPLES=ON `
                 `-DENABLE_GST_PYTHON=ON `
                 `-DENABLE_APP_BUILDER_CPP=ON `
-                `-DENABLE_APP_BUILDER_CPP_EXAMPLES=ON `
-                `-DENABLE_APP_BUILDER_PYTHON=ON                                                 && \
+                `-DENABLE_APP_BUILDER_CPP_EXAMPLES=ON                                           && \
             print-green "${FUNCNAME} completed successfully!"
     )
 }
@@ -757,6 +762,64 @@ function qimsdk-cmake-clean-solutions-microservices() {
             print-green "${FUNCNAME} completed successfully!"
 }
 
+# Build the Python App Builder and Python example wheels
+#
+# They replace the .py files of ENABLE_APP_BUILDER_PYTHON and ENABLE_GST_PYTHON_EXAMPLES.
+# 'build' runs isolated, which needs network access and python3-venv.
+function qimsdk-build-python-wheels() {
+    (
+        local WHEEL_SRC_DIRS=(
+            "${QIMSDK_SRC_DIR}/qimsdk/python"
+            "${QIMSDK_SRC_DIR}/qimsdk/python/examples"
+            "${QIMSDK_SRC_DIR}/qimsdk/gstreamer/gst-python-examples"
+        )
+
+        local DATE=$(date "+%Y_%m_%d-%H_%M_%S")
+        local LOG_FILE_NAME=${QIMSDK_LOGS_DIR}/python_wheels_${DATE}.log
+
+        ln -fs ${LOG_FILE_NAME} ${QIMSDK_LOGS_DIR}/python_wheels.log
+
+        set -o pipefail
+
+        local WHEEL_SRC WHEEL_BUILD
+        for WHEEL_SRC in "${WHEEL_SRC_DIRS[@]}"; do
+            # Fail loudly instead of skipping as these wheels are the only source of the Python
+            #  package and the example scripts.
+            [ -f "${WHEEL_SRC}/pyproject.toml" ]                                                || {
+                print-red "No pyproject.toml in ${WHEEL_SRC}!"
+                print-red "The qimsdk source predates Python wheel packaging; cannot continue."
+                return -1
+            }
+
+            # '--wheel' builds in place and leaves build/ and *.egg-info behind. Build from a copy,
+            #  so the source tree stays clean; run qimsdk-clean-python-wheels for a fresh build.
+            WHEEL_BUILD=${QIMSDK_PYTHON_WHEEL_BUILD_DIR}/$(basename "${WHEEL_SRC}")
+            mkdir -p "${WHEEL_BUILD}"                                                           && \
+            rsync -a "${WHEEL_SRC}/" "${WHEEL_BUILD}/"                                          || {
+                print-red "Failed to copy ${WHEEL_SRC} to ${WHEEL_BUILD}!"
+                return -1
+            }
+
+            (
+                cd "${WHEEL_BUILD}"                                                             && \
+                        python3 -m build --wheel --outdir "${QIMSDK_WHEELS_DIR}"
+            )                                                                                     |&
+                    tee -a "${LOG_FILE_NAME}"                                                   || {
+                print-red "Failed to build a wheel from ${WHEEL_SRC}!"
+                return -1
+            }
+        done
+
+        print-green "${FUNCNAME} completed successfully!"
+    )
+}
+
+# Clean the Python wheel build copies
+function qimsdk-clean-python-wheels() {
+    rm -rf "${QIMSDK_PYTHON_WHEEL_BUILD_DIR:?}"/*                                               && \
+            print-green "${FUNCNAME} completed successfully!"
+}
+
 # Configure and build gst plugins
 function qimsdk-incremental-build() {
     qimsdk-debian-rules-build-gst-plugins-base                                                  && \
@@ -783,3 +846,7 @@ print-green "qimsdk-cmake-build-qimsdk-base"
 echo "    Incremental build of qimsdk base src"
 print-green "qimsdk-cmake-build-qimsdk"
 echo "    Incremental build optional qimsdk src"
+print-green "qimsdk-build-python-wheels"
+echo "    Build the Python App Builder and Python example wheels"
+print-green "qimsdk-clean-python-wheels"
+echo "    Clean the Python wheel build copies"
