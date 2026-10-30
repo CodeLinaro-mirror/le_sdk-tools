@@ -46,7 +46,7 @@
         "mounts": [
           {
             "hostPath": "/run/wayland-0",
-            "containerPath": "/run/user/1000/wayland-0",
+            "containerPath": "/run/wayland-0",
             "options": [
               "rbind",
               "rw"
@@ -54,7 +54,7 @@
           },
           {
             "hostPath": "/run/pulse/native",
-            "containerPath": "/run/user/1000/pulse/native",
+            "containerPath": "/run/pulse/native",
             "options": [
               "rbind",
               "rw"
@@ -74,14 +74,6 @@
             "options": [
               "rbind",
               "rw"
-            ]
-          },
-          {
-            "hostPath": "/sys/firmware/devicetree/base/model",
-            "containerPath": "/run/device-model",
-            "options": [
-              "rbind",
-              "ro"
             ]
           }
         ]

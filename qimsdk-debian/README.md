@@ -376,13 +376,80 @@ adb shell mkdir -p "${QIMSDK_DEVICE_TEST_PATH}"
 adb push "${QIMSDK_DOCKER_IMAGE}" "${QIMSDK_DEVICE_TEST_PATH}/${QIMSDK_DOCKER_IMAGE}"
 adb shell docker load -i "${QIMSDK_DEVICE_TEST_PATH}/${QIMSDK_DOCKER_IMAGE}"
 ```
+>**Note:** If Weston or any Wayland client applications are expected to run on the target device or inside the container, the `XDG_RUNTIME_DIR` environment variable must be defined before starting the container.
+
+>**Note:** The examples below assume that `XDG_RUNTIME_DIR` points to the
+runtime directory where the active Wayland, PulseAudio and PipeWire sockets
+are available (for example `/run/user/1000` on Debian/Ubuntu or `/run` on QLI).
+
+If a different runtime directory location is used, `XDG_RUNTIME_DIR` must be
+updated accordingly and the required runtime sockets must be made available
+under that location. The container bind mounts use the paths below directly:
+
+```bash
+-v ${XDG_RUNTIME_DIR}/${WAYLAND_DISPLAY}:/run/wayland-0
+-v ${XDG_RUNTIME_DIR}/pulse/native:/run/pulse/native
+-v ${XDG_RUNTIME_DIR}/pipewire/pipewire-0:/run/pipewire/pipewire-0
+```
+
+The following paths are expected to exist under the directory referenced by
+`XDG_RUNTIME_DIR`:
+
+```text
+${XDG_RUNTIME_DIR}/${WAYLAND_DISPLAY}
+${XDG_RUNTIME_DIR}/pulse/native
+${XDG_RUNTIME_DIR}/pipewire/pipewire-0
+```
+
+Example:
+
+```bash
+export XDG_RUNTIME_DIR=/tmp/qimsdk-runtime
+
+mkdir -p ${XDG_RUNTIME_DIR}/pulse
+mkdir -p ${XDG_RUNTIME_DIR}/pipewire
+
+ln -sf /run/user/1000/wayland-0 \
+       ${XDG_RUNTIME_DIR}/wayland-0
+
+ln -sf /run/user/1000/pulse/native \
+       ${XDG_RUNTIME_DIR}/pulse/native
+
+ln -sf /run/user/1000/pipewire/pipewire-0 \
+       ${XDG_RUNTIME_DIR}/pipewire/pipewire-0
+```
+
+Missing or incorrectly configured paths will prevent Wayland, PulseAudio and
+PipeWire clients inside the container from connecting to the corresponding
+host services, resulting in unavailable display and/or audio functionality.
+
+Verify the required runtime sockets before starting the container:
+
+```bash
+ls -lah ${XDG_RUNTIME_DIR}/${WAYLAND_DISPLAY}
+ls -lah ${XDG_RUNTIME_DIR}/pulse/native
+ls -lah ${XDG_RUNTIME_DIR}/pipewire/pipewire-0
+```
+
+The container startup command can then continue to use
+`${XDG_RUNTIME_DIR}` exactly as shown in the examples below.
 
 Now run the deploy Docker container
 
 ```bash
+export XDG_RUNTIME_DIR="/run/user/$(id -u)" # for Ubuntu/Debian
+export XDG_RUNTIME_DIR="/run" # for QLI
+
+# Determine the Wayland display socket
+ls "${XDG_RUNTIME_DIR}"/wayland-*
+
+export WAYLAND_DISPLAY="wayland-<display number>"
 export QIMSDK_CONTAINER_HOME="/home/qimsdk"
 adb shell docker run -it -d --net host \
   --device qualcomm.com/device=qimsdk \
+  -v ${XDG_RUNTIME_DIR}/${WAYLAND_DISPLAY}:/run/wayland-0 \
+  -v ${XDG_RUNTIME_DIR}/pulse/native:/run/pulse/native \
+  -v ${XDG_RUNTIME_DIR}/pipewire/pipewire-0:/run/pipewire/pipewire-0 \
   -v ${HOME}/Downloads/qimsdk_samples:${QIMSDK_CONTAINER_HOME}/Downloads/qimsdk_samples \
   -h qimsdk --name qimsdk <desired-image-name>
 ```

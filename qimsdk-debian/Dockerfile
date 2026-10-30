@@ -827,8 +827,9 @@ WORKDIR /home/qimsdk
 RUN echo '[ -f ~/.bash_aliases ] && . ~/.bash_aliases\n' >> /root/.bashrc
 
 # Audio, Camera, Display, OpenCL, GStreamer environment variables
-ENV XDG_RUNTIME_DIR=/run/user/1000
+ENV XDG_RUNTIME_DIR=/run
 ENV AUDIO_SOCKET=${XDG_RUNTIME_DIR}/pulse/native
+ENV PIPEWIRE_SOCKET=${XDG_RUNTIME_DIR}/pipewire/pipewire-0
 ENV CAMERA_SOCKET=/run/cam_server/le_camera_socket
 ENV WAYLAND_DISPLAY=wayland-0
 ENV DISPLAY_SOCKET=${XDG_RUNTIME_DIR}/${WAYLAND_DISPLAY}
