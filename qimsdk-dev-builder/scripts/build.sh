@@ -234,12 +234,10 @@ function builder-cmake-build() {
 
 # Incremental build qimsdk project set containing:
 #   - plugins base
-#   - sample apps utils
 #   - cpp app builder sdk
 function builder-cmake-build-qimsdk() {
     builder-cmake-build ${QIMSDK_SRC_DIR}/qimsdk /usr `
             `-DENABLE_GST_PLUGIN_BASE=ON `
-            `-DENABLE_GST_SAMPLE_APPS_UTILS=ON `
             `-DENABLE_APP_BUILDER_CPP=ON `
             `-DENABLE_APP_BUILDER_CPP_EXAMPLES=OFF                                              && \
         print-green "${FUNCNAME} completed successfully!"
