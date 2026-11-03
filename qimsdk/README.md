@@ -300,6 +300,8 @@ Config json files *(config.json)* must contain the following data:
  11. ***MANDATORY*** - **Path_to_headers_dir** - Path to usr/include headers dir, containing all needed headers for qimsdk-build image compilation. ***Note: Custom usr/include/ dir can be provided, but subfolder ./sysroots/\<arch-name\>/usr/include/ of unarchived standard SDK contains the needed headers.***
  12. ***MANDATORY*** - **Path_to_pkgconfig_dir** - Path to usr/lib/pkgconfig packageconfig dir, containing all needed pkg-config files for qimsdk-build image compilation. ***Note: Custom usr/lib/pkgconfig/ dir can be provided, but subfolder ./sysroots/\<arch-name\>/usr/lib/pkgconfig/ of unarchived standard SDK contains the needed pkg-config files.***
  13. ***OPTIONAL*** - **MAP_sources_to_dev_container** - If IM_SDK_Source_Dir, LE_Services_Source_Dir or Solution_Microservices_Dir is wanted to be mapped to the development container, then this attribute should be filled as "TRUE" or "ENABLE" or "ENABLED" ***Note: Default is FALSE***
+ 14. ***OPTIONAL*** - **Meta_qcom_hwe_tag** - Branch, tag or commit hash of qualcomm-linux/meta-qcom-hwe to clone. ***Note: Empty value uses the scarthgap branch***
+ 15. ***OPTIONAL*** - **Meta_qcom_qim_product_sdk_tag** - Branch, tag or commit hash of qualcomm-linux/meta-qcom-qim-product-sdk to clone. ***Note: Empty value uses the scarthgap branch***
 
 Target specific json files *(\<target-name\>.json)* must contain the following data:
  1. ***OPTIONAL*** - **Exports** - set of variables, which will be exported in docker container in platform
