@@ -252,13 +252,15 @@ RUN mkdir -p ${QIMSDK_LITERT_SRC_DIR}                                           
     git -C ${QIMSDK_LITERT_SRC_DIR} submodule update --init --recursive --depth 1
 
 # Clone meta-qcom-distro and apply tflite patches for it
+ARG QIMSDK_ARG_META_QCOM_DISTRO_TAG
 ENV QIMSDK_META_QCOM_DISTRO_DIR=${QIMSDK_DOWNLOAD_DIR}/meta-qcom-distro
 ENV QIMSDK_TFLITE_PATCHES_DIR=${QIMSDK_META_QCOM_DISTRO_DIR}/recipes-ml/tflite/files/tflite
 RUN mkdir -p ${QIMSDK_META_QCOM_DISTRO_DIR}                                                     && \
     git -C ${QIMSDK_META_QCOM_DISTRO_DIR} init                                                  && \
     git -C ${QIMSDK_META_QCOM_DISTRO_DIR}                                                          \
             remote add origin https://github.com/qualcomm-linux/meta-qcom-distro.git            && \
-    git -C ${QIMSDK_META_QCOM_DISTRO_DIR} fetch --depth 1 origin main                           && \
+    git -C ${QIMSDK_META_QCOM_DISTRO_DIR} fetch --depth 1 origin                                   \
+            "${QIMSDK_ARG_META_QCOM_DISTRO_TAG:-main}"                                          && \
     git -C ${QIMSDK_META_QCOM_DISTRO_DIR} checkout FETCH_HEAD                                   && \
     git -C ${QIMSDK_TF_SRC_DIR}                                                                    \
             am ${QIMSDK_TFLITE_PATCHES_DIR}/0*                                                  && \
@@ -266,13 +268,15 @@ RUN mkdir -p ${QIMSDK_META_QCOM_DISTRO_DIR}                                     
             am ${QIMSDK_TFLITE_PATCHES_DIR}/${QIMSDK_TF_LITE_MAJOR}.${QIMSDK_TF_LITE_MINOR}/0*
 
 # Clone meta-ai and apply litert patches for it
+ARG QIMSDK_ARG_META_AI_TAG
 ENV QIMSDK_META_AI_DIR=${QIMSDK_DOWNLOAD_DIR}/meta-ai
 ENV QIMSDK_LITERT_PATCHES_DIR=${QIMSDK_META_AI_DIR}/recipes-ml/litert/files
 RUN mkdir -p ${QIMSDK_META_AI_DIR}                                                              && \
     git -C ${QIMSDK_META_AI_DIR} init                                                           && \
     git -C ${QIMSDK_META_AI_DIR}                                                                   \
             remote add origin https://github.com/qualcomm-linux/meta-ai.git                     && \
-    git -C ${QIMSDK_META_AI_DIR} fetch --depth 1 origin main                                    && \
+    git -C ${QIMSDK_META_AI_DIR} fetch --depth 1 origin                                            \
+            "${QIMSDK_ARG_META_AI_TAG:-main}"                                                   && \
     git -C ${QIMSDK_META_AI_DIR} checkout FETCH_HEAD                                            && \
     git -C ${QIMSDK_LITERT_SRC_DIR} am ${QIMSDK_LITERT_PATCHES_DIR}/0*.patch
 
@@ -314,13 +318,15 @@ RUN QIMSDK_ONNX_DEPS_FILE=${QIMSDK_ONNXRUNTIME_QNN_SRC_DIR}/cmake/deps.txt      
     git -C ${QIMSDK_ONNXRUNTIME_SRC_DIR} submodule update --init --recursive --depth 1
 
 # Clone meta-qcom and apply onnxruntime-qnn patches for it
+ARG QIMSDK_ARG_META_QCOM_TAG
 ENV QIMSDK_META_QCOM_DIR=${QIMSDK_DOWNLOAD_DIR}/meta-qcom
 ENV QIMSDK_ONNXRUNTIME_QNN_PATCHES_DIR=${QIMSDK_META_QCOM_DIR}/dynamic-layers/ai/recipes-ml/onnxruntime-qnn/files
 RUN mkdir -p ${QIMSDK_META_QCOM_DIR}                                                            && \
     git -C ${QIMSDK_META_QCOM_DIR} init                                                         && \
     git -C ${QIMSDK_META_QCOM_DIR}                                                                 \
             remote add origin https://github.com/qualcomm-linux/meta-qcom.git                   && \
-    git -C ${QIMSDK_META_QCOM_DIR} fetch --depth 1 origin master                                && \
+    git -C ${QIMSDK_META_QCOM_DIR} fetch --depth 1 origin                                          \
+            "${QIMSDK_ARG_META_QCOM_TAG:-master}"                                               && \
     git -C ${QIMSDK_META_QCOM_DIR} checkout FETCH_HEAD                                          && \
     git -C ${QIMSDK_ONNXRUNTIME_QNN_SRC_DIR} am ${QIMSDK_ONNXRUNTIME_QNN_PATCHES_DIR}/0*.patch
 
