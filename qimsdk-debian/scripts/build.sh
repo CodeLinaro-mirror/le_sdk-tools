@@ -709,6 +709,7 @@ function qimsdk-cmake-build-qimsdk() {
                 `-DENABLE_GST_PYTHON_EXAMPLES=ON `
                 `-DENABLE_GST_PYTHON=ON `
                 `-DENABLE_APP_BUILDER_CPP=ON `
+                `-DENABLE_APP_BUILDER_CPP_EXAMPLES=ON `
                 `-DENABLE_APP_BUILDER_PYTHON=ON                                                 && \
             print-green "${FUNCNAME} completed successfully!"
     )
