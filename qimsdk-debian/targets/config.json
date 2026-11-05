@@ -13,6 +13,9 @@
     "IM_SDK_Source_git_tag" : "<optional-git-tag-for-qimsdk-src>",
     "solutions_microservices_Source_git_tag" : "<optional-git-tag-for-solutions-microservices>",
     "gst_qti_oss_patches_git_tag" : "<optional-git-tag-for-gst-qti-oss-patches>",
+    "meta_ai_git_tag" : "<optional-git-ref-for-meta-ai>",
+    "meta_qcom_git_tag" : "<optional-git-ref-for-meta-qcom>",
+    "meta_qcom_distro_git_tag" : "<optional-git-ref-for-meta-qcom-distro>",
 
     "MAP_sources_to_dev_container" : "FALSE",
     "MAX_build_cpu_threads": "<optional-number-of-jobs>"

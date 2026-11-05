@@ -575,8 +575,11 @@ Config json files *(config.json)* must contain the following data:
  8. ***MANDATORY*** - **solutions_microservices_Source_dir** - PATH to solutions-microservices sources directory, which contains microservices apps code. ***Note: Path provided must point to solutions-microservices directory! Code checked out on local branch iot-solutions.lnx.1.0 will be built. Ensure desired code is checked out on iot-solutions.lnx.1.0 branch before proceeding with debug variant QIMSDK build!***
  9. ***OPTIONAL*** - **camera_service_git_tag** - Specifies the commit ID or tag for the camera-service project. ***Note: If not provided, the latest (TIP) version will be used!***
  10. ***OPTIONAL*** - **IM_SDK_Source_git_tag** - Specifies the commit ID or tag for the IM SDK sources directory. ***Note: If not provided, the latest (TIP) version will be used!***
- 11. ***OPTIONAL*** - **MAP_sources_to_dev_container** - If IM_SDK_Source_Dir, LE_Services_Source_Dir is wanted to be mapped to the build container, then this attribute should be filled as "TRUE" or "ENABLE" or "ENABLED" ***Note: Default is FALSE***
- 12. ***OPTIONAL*** - **MAX_build_cpu_threads** - If having a resource-constrained Host System with low amount of RAM, setting a value, lower to \$(nproc) might help trigger the build with lower CPU utilization, hence lower memory pressure. The default value if left unset is \$(nproc).
+ 11. ***OPTIONAL*** - **meta_ai_git_tag** - Branch, tag or full commit ID of the meta-ai repository. ***Note: If not provided, branch main will be used!***
+ 12. ***OPTIONAL*** - **meta_qcom_git_tag** - Branch, tag or full commit ID of the meta-qcom repository. ***Note: If not provided, branch master will be used (meta-qcom has no main branch)!***
+ 13. ***OPTIONAL*** - **meta_qcom_distro_git_tag** - Branch, tag or full commit ID of the meta-qcom-distro repository. ***Note: If not provided, branch main will be used!***
+ 14. ***OPTIONAL*** - **MAP_sources_to_dev_container** - If IM_SDK_Source_Dir, LE_Services_Source_Dir is wanted to be mapped to the build container, then this attribute should be filled as "TRUE" or "ENABLE" or "ENABLED" ***Note: Default is FALSE***
+ 15. ***OPTIONAL*** - **MAX_build_cpu_threads** - If having a resource-constrained Host System with low amount of RAM, setting a value, lower to \$(nproc) might help trigger the build with lower CPU utilization, hence lower memory pressure. The default value if left unset is \$(nproc).
 
 Target specific json files *(\<target-name\>.json)* must contain the following data:
  1. ***OPTIONAL*** - **Exports** - set of variables, which will be exported in docker container in platform
@@ -1201,6 +1204,9 @@ This approach eliminates the need for intermediate debug images and does not req
       --build-arg QIMSDK_ARG_GST_PLUGINS_TAG=<gstreamer-plugins-commit-id> \
       --build-arg QIMSDK_ARG_SOLUTIONS_MICROSERVICES_TAG=<solutions-microservices-tag> \
       --build-arg QIMSDK_ARG_GST_QTI_OSS_PATCHES_TAG=<gst-qti-oss-patches-tag> \
+      --build-arg QIMSDK_ARG_META_AI_TAG=<optional-meta-ai-branch-tag-or-commit> \
+      --build-arg QIMSDK_ARG_META_QCOM_TAG=<optional-meta-qcom-branch-tag-or-commit> \
+      --build-arg QIMSDK_ARG_META_QCOM_DISTRO_TAG=<optional-meta-qcom-distro-branch-tag-or-commit> \
       --build-arg QIMSDK_ARG_MAX_JOBS=<optional_max_cpu_threads> \
       --target qimsdk_deploy_arm64 \
       -t <generated-image-name> .
@@ -1216,6 +1222,9 @@ docker build \
   --build-arg QIMSDK_ARG_GST_PLUGINS_TAG=<gstreamer-plugins-commit-id> \
   --build-arg QIMSDK_ARG_SOLUTIONS_MICROSERVICES_TAG=<solutions-microservices-tag> \
   --build-arg QIMSDK_ARG_GST_QTI_OSS_PATCHES_TAG=<gst-qti-oss-patches-tag> \
+  --build-arg QIMSDK_ARG_META_AI_TAG=<optional-meta-ai-branch-tag-or-commit> \
+  --build-arg QIMSDK_ARG_META_QCOM_TAG=<optional-meta-qcom-branch-tag-or-commit> \
+  --build-arg QIMSDK_ARG_META_QCOM_DISTRO_TAG=<optional-meta-qcom-distro-branch-tag-or-commit> \
   --build-arg QIMSDK_ARG_MAX_JOBS=<optional_max_cpu_threads> \
   --target qimsdk_deploy_py_arm64 \
   -t <desired-image-name> .
