@@ -761,7 +761,7 @@ function qimsdk-setup-headers() {
             ${QIMSDK_TMP_FOLDER_PTR}/headers/                                                   && \
     rsync -aR ./hardware/graphics.h                                                                \
             ${QIMSDK_TMP_FOLDER_PTR}/headers/                                                   && \
-    rsync -aR ./iot-core-algs/videoctrl.h                                                          \
+    rsync -aR ./qimsdk-smartvenc/videoctrl.h                                                       \
             ${QIMSDK_TMP_FOLDER_PTR}/headers/                                                   && \
     rsync -aR ./hardware/native_handle.h                                                           \
             ${QIMSDK_TMP_FOLDER_PTR}/headers/                                                   || {
@@ -846,7 +846,7 @@ function qimsdk-setup-pkgconfig() {
                                 `libopencl_adreno libq3dtools_adreno libq3dtools_esx `
                                 `libvulkan_adreno libadsprpc libcdsprpc libfastcvopt `
                                 `libfastcvdsp_stub libc++ libc++abi libproperty-vault `
-                                `tensorflow-lite qcom-video-ctrl"
+                                `tensorflow-lite qimsdk-smartvenc"
 
     for LIB_NAME in ${PLATFORM_LIBS[@]}; do
         local PREFIX=`echo ${LIB_NAME} | cut -c1-3`
