@@ -232,36 +232,8 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update && apt-get install -y librdkaf
 ARG QIMSDK_ARG_MAX_JOBS
 ENV QIMSDK_MAX_JOBS="${QIMSDK_ARG_MAX_JOBS}"
 
-# Clone Tensorflow Lite
-ENV QIMSDK_TF_LITE_MAJOR="2"
-ENV QIMSDK_TF_LITE_MINOR="16"
-ENV QIMSDK_TF_LITE_PATCH="2"
-ENV QIMSDK_TF_SRC_DIR=${QIMSDK_DOWNLOAD_DIR}/tensorflow
-RUN git config --global pack.threads "${QIMSDK_ARG_MAX_JOBS:-$(nproc)}"                         && \
-    git config --global http.postBuffer 157286400                                               && \
-    mkdir -p ${QIMSDK_TF_SRC_DIR}                                                               && \
-    git -C ${QIMSDK_TF_SRC_DIR} init                                                            && \
-    git -C ${QIMSDK_TF_SRC_DIR}                                                                    \
-            remote add origin https://github.com/tensorflow/tensorflow.git                      && \
-    git -C ${QIMSDK_TF_SRC_DIR} fetch --depth 1 origin                                             \
-            r${QIMSDK_TF_LITE_MAJOR}.${QIMSDK_TF_LITE_MINOR}                                    && \
-    git -C ${QIMSDK_TF_SRC_DIR} checkout FETCH_HEAD
-
-# Clone LiteRT
-ENV LITERT_MAJOR_VERSION="2"
-ENV LITERT_MINOR_VERSION="1"
-ENV LITERT_PATCH_VERSION="6"
-ENV QIMSDK_LITERT_SRC_DIR=${QIMSDK_DOWNLOAD_DIR}/litert
-RUN mkdir -p ${QIMSDK_LITERT_SRC_DIR}                                                           && \
-    git -C ${QIMSDK_LITERT_SRC_DIR} init                                                        && \
-    git -C ${QIMSDK_LITERT_SRC_DIR}                                                                \
-            remote add origin https://github.com/google-ai-edge/LiteRT.git                      && \
-    git -C ${QIMSDK_LITERT_SRC_DIR} fetch --depth 1 origin                                         \
-            v${LITERT_MAJOR_VERSION}.${LITERT_MINOR_VERSION}.${LITERT_PATCH_VERSION}            && \
-    git -C ${QIMSDK_LITERT_SRC_DIR} checkout FETCH_HEAD                                         && \
-    git -C ${QIMSDK_LITERT_SRC_DIR} submodule update --init --recursive --depth 1
-
-# Clone meta-qcom-distro and apply tflite patches for it
+# Clone the yocto meta layers. The versions of tflite, litert and onnxruntime-qnn are taken from
+#  their recipes in these layers, so qimsdk always follows the platform yocto.
 ARG QIMSDK_ARG_META_QCOM_DISTRO_TAG
 ENV QIMSDK_META_QCOM_DISTRO_DIR=${QIMSDK_DOWNLOAD_DIR}/meta-qcom-distro
 ENV QIMSDK_TFLITE_PATCHES_DIR=${QIMSDK_META_QCOM_DISTRO_DIR}/recipes-ml/tflite/files/tflite
@@ -271,13 +243,8 @@ RUN mkdir -p ${QIMSDK_META_QCOM_DISTRO_DIR}                                     
             remote add origin https://github.com/qualcomm-linux/meta-qcom-distro.git            && \
     git -C ${QIMSDK_META_QCOM_DISTRO_DIR} fetch --depth 1 origin                                   \
             "${QIMSDK_ARG_META_QCOM_DISTRO_TAG:-main}"                                          && \
-    git -C ${QIMSDK_META_QCOM_DISTRO_DIR} checkout FETCH_HEAD                                   && \
-    git -C ${QIMSDK_TF_SRC_DIR}                                                                    \
-            am ${QIMSDK_TFLITE_PATCHES_DIR}/0*                                                  && \
-    git -C ${QIMSDK_TF_SRC_DIR}                                                                    \
-            am ${QIMSDK_TFLITE_PATCHES_DIR}/${QIMSDK_TF_LITE_MAJOR}.${QIMSDK_TF_LITE_MINOR}/0*
+    git -C ${QIMSDK_META_QCOM_DISTRO_DIR} checkout FETCH_HEAD
 
-# Clone meta-ai and apply litert patches for it
 ARG QIMSDK_ARG_META_AI_TAG
 ENV QIMSDK_META_AI_DIR=${QIMSDK_DOWNLOAD_DIR}/meta-ai
 ENV QIMSDK_LITERT_PATCHES_DIR=${QIMSDK_META_AI_DIR}/recipes-ml/litert/files
@@ -287,21 +254,87 @@ RUN mkdir -p ${QIMSDK_META_AI_DIR}                                              
             remote add origin https://github.com/qualcomm-linux/meta-ai.git                     && \
     git -C ${QIMSDK_META_AI_DIR} fetch --depth 1 origin                                            \
             "${QIMSDK_ARG_META_AI_TAG:-main}"                                                   && \
-    git -C ${QIMSDK_META_AI_DIR} checkout FETCH_HEAD                                            && \
+    git -C ${QIMSDK_META_AI_DIR} checkout FETCH_HEAD
+
+ARG QIMSDK_ARG_META_QCOM_TAG
+ENV QIMSDK_META_QCOM_DIR=${QIMSDK_DOWNLOAD_DIR}/meta-qcom
+ENV QIMSDK_ONNXRUNTIME_QNN_PATCHES_DIR=${QIMSDK_META_QCOM_DIR}/dynamic-layers/ai/recipes-ml/onnxruntime-qnn/files
+RUN mkdir -p ${QIMSDK_META_QCOM_DIR}                                                            && \
+    git -C ${QIMSDK_META_QCOM_DIR} init                                                         && \
+    git -C ${QIMSDK_META_QCOM_DIR}                                                                 \
+            remote add origin https://github.com/qualcomm-linux/meta-qcom.git                   && \
+    git -C ${QIMSDK_META_QCOM_DIR} fetch --depth 1 origin                                          \
+            "${QIMSDK_ARG_META_QCOM_TAG:-master}"                                               && \
+    git -C ${QIMSDK_META_QCOM_DIR} checkout FETCH_HEAD
+
+# Copy only setup.sh (recipe version helpers) so other script changes don't invalidate the clone
+#  layers, which could cost long time
+ENV QIMSDK_SCRIPTS=${QIMSDK_BASE_DIR}/scripts/
+COPY scripts/setup.sh ${QIMSDK_SCRIPTS}/setup.sh
+
+# Clone Tensorflow Lite at the version of the tensorflow-lite recipe and apply its patches
+ENV QIMSDK_TF_SRC_DIR=${QIMSDK_DOWNLOAD_DIR}/tensorflow
+RUN QIMSDK_TF_LITE_VERSION=$(bash ${QIMSDK_SCRIPTS}/setup.sh qimsdk-get-recipe-version             \
+            tensorflow-lite ${QIMSDK_META_QCOM_DISTRO_DIR})                                     && \
+    QIMSDK_TF_LITE_MAJOR=$(echo ${QIMSDK_TF_LITE_VERSION} | cut -d . -f 1)                      && \
+    QIMSDK_TF_LITE_MINOR=$(echo ${QIMSDK_TF_LITE_VERSION} | cut -d . -f 2)                      && \
+    QIMSDK_TF_LITE_PATCH=$(echo ${QIMSDK_TF_LITE_VERSION} | cut -d . -f 3)                      && \
+    [ -d ${QIMSDK_TFLITE_PATCHES_DIR}/${QIMSDK_TF_LITE_MAJOR}.${QIMSDK_TF_LITE_MINOR} ]       || { \
+        echo "No tflite patches for ${QIMSDK_TF_LITE_VERSION} in ${QIMSDK_TFLITE_PATCHES_DIR}";    \
+        exit 1;                                                                                    \
+    }                                                                                           && \
+    echo "Using tensorflow-lite ${QIMSDK_TF_LITE_VERSION}"                                      && \
+    echo "export QIMSDK_TF_LITE_MAJOR=${QIMSDK_TF_LITE_MAJOR}" >> /root/.bashrc                 && \
+    echo "export QIMSDK_TF_LITE_MINOR=${QIMSDK_TF_LITE_MINOR}" >> /root/.bashrc                 && \
+    echo "export QIMSDK_TF_LITE_PATCH=${QIMSDK_TF_LITE_PATCH}" >> /root/.bashrc                 && \
+    git config --global pack.threads "${QIMSDK_ARG_MAX_JOBS:-$(nproc)}"                         && \
+    git config --global http.postBuffer 157286400                                               && \
+    mkdir -p ${QIMSDK_TF_SRC_DIR}                                                               && \
+    git -C ${QIMSDK_TF_SRC_DIR} init                                                            && \
+    git -C ${QIMSDK_TF_SRC_DIR}                                                                    \
+            remote add origin https://github.com/tensorflow/tensorflow.git                      && \
+    git -C ${QIMSDK_TF_SRC_DIR} fetch --depth 1 origin v${QIMSDK_TF_LITE_VERSION}               && \
+    git -C ${QIMSDK_TF_SRC_DIR} checkout FETCH_HEAD                                             && \
+    git -C ${QIMSDK_TF_SRC_DIR}                                                                    \
+            am ${QIMSDK_TFLITE_PATCHES_DIR}/0*                                                  && \
+    git -C ${QIMSDK_TF_SRC_DIR}                                                                    \
+            am ${QIMSDK_TFLITE_PATCHES_DIR}/${QIMSDK_TF_LITE_MAJOR}.${QIMSDK_TF_LITE_MINOR}/0*
+
+# Clone LiteRT at the version of the litert recipe and apply its patches
+ENV QIMSDK_LITERT_SRC_DIR=${QIMSDK_DOWNLOAD_DIR}/litert
+RUN QIMSDK_LITERT_VERSION=$(bash ${QIMSDK_SCRIPTS}/setup.sh qimsdk-get-recipe-version              \
+            litert ${QIMSDK_META_AI_DIR})                                                       && \
+    LITERT_MAJOR_VERSION=$(echo ${QIMSDK_LITERT_VERSION} | cut -d . -f 1)                       && \
+    LITERT_MINOR_VERSION=$(echo ${QIMSDK_LITERT_VERSION} | cut -d . -f 2)                       && \
+    LITERT_PATCH_VERSION=$(echo ${QIMSDK_LITERT_VERSION} | cut -d . -f 3)                       && \
+    echo "Using litert ${QIMSDK_LITERT_VERSION}"                                                && \
+    echo "export LITERT_MAJOR_VERSION=${LITERT_MAJOR_VERSION}" >> /root/.bashrc                 && \
+    echo "export LITERT_MINOR_VERSION=${LITERT_MINOR_VERSION}" >> /root/.bashrc                 && \
+    echo "export LITERT_PATCH_VERSION=${LITERT_PATCH_VERSION}" >> /root/.bashrc                 && \
+    mkdir -p ${QIMSDK_LITERT_SRC_DIR}                                                           && \
+    git -C ${QIMSDK_LITERT_SRC_DIR} init                                                        && \
+    git -C ${QIMSDK_LITERT_SRC_DIR}                                                                \
+            remote add origin https://github.com/google-ai-edge/LiteRT.git                      && \
+    git -C ${QIMSDK_LITERT_SRC_DIR} fetch --depth 1 origin v${QIMSDK_LITERT_VERSION}            && \
+    git -C ${QIMSDK_LITERT_SRC_DIR} checkout FETCH_HEAD                                         && \
+    git -C ${QIMSDK_LITERT_SRC_DIR} submodule update --init --recursive --depth 1               && \
     git -C ${QIMSDK_LITERT_SRC_DIR} am ${QIMSDK_LITERT_PATCHES_DIR}/0*.patch
 
-# Clone onnxruntime-qnn. It is cloned first because its cmake/deps.txt declares
-#  the onnx and onnxruntime versions it was validated against, which are used to
-#  clone the two below.
+# Clone onnxruntime-qnn at the version of the onnxruntime-qnn recipe and apply its patches. It is
+#  cloned before onnx and onnxruntime because its cmake/deps.txt declares the versions of those it
+#  was validated against, which are used to clone the two below.
 ENV QIMSDK_ONNXRUNTIME_QNN_SRC_DIR=${QIMSDK_DOWNLOAD_DIR}/onnxruntime-qnn
-ENV QIMSDK_ONNXRUNTIME_QNN_SRC_BRANCH=v2.4.0
-RUN mkdir -p ${QIMSDK_ONNXRUNTIME_QNN_SRC_DIR}                                                  && \
+RUN QIMSDK_ONNXRUNTIME_QNN_VERSION=$(bash ${QIMSDK_SCRIPTS}/setup.sh                               \
+            qimsdk-get-recipe-version onnxruntime-qnn ${QIMSDK_META_QCOM_DIR})                  && \
+    echo "Using onnxruntime-qnn ${QIMSDK_ONNXRUNTIME_QNN_VERSION}"                              && \
+    mkdir -p ${QIMSDK_ONNXRUNTIME_QNN_SRC_DIR}                                                  && \
     git -C ${QIMSDK_ONNXRUNTIME_QNN_SRC_DIR} init                                               && \
     git -C ${QIMSDK_ONNXRUNTIME_QNN_SRC_DIR}                                                       \
             remote add origin https://github.com/onnxruntime/onnxruntime-qnn                    && \
     git -C ${QIMSDK_ONNXRUNTIME_QNN_SRC_DIR} fetch --depth 1 --no-tags origin                      \
-            ${QIMSDK_ONNXRUNTIME_QNN_SRC_BRANCH}                                                && \
-    git -C ${QIMSDK_ONNXRUNTIME_QNN_SRC_DIR} checkout FETCH_HEAD
+            v${QIMSDK_ONNXRUNTIME_QNN_VERSION}                                                  && \
+    git -C ${QIMSDK_ONNXRUNTIME_QNN_SRC_DIR} checkout FETCH_HEAD                                && \
+    git -C ${QIMSDK_ONNXRUNTIME_QNN_SRC_DIR} am ${QIMSDK_ONNXRUNTIME_QNN_PATCHES_DIR}/0*.patch
 
 # Clone onnx and onnxruntime on the release branches onnxruntime-qnn pins for
 #  them in cmake/deps.txt.
@@ -326,19 +359,6 @@ RUN QIMSDK_ONNX_DEPS_FILE=${QIMSDK_ONNXRUNTIME_QNN_SRC_DIR}/cmake/deps.txt      
             ${QIMSDK_ONNXRUNTIME_SRC_BRANCH}                                                    && \
     git -C ${QIMSDK_ONNXRUNTIME_SRC_DIR} checkout FETCH_HEAD                                    && \
     git -C ${QIMSDK_ONNXRUNTIME_SRC_DIR} submodule update --init --recursive --depth 1
-
-# Clone meta-qcom and apply onnxruntime-qnn patches for it
-ARG QIMSDK_ARG_META_QCOM_TAG
-ENV QIMSDK_META_QCOM_DIR=${QIMSDK_DOWNLOAD_DIR}/meta-qcom
-ENV QIMSDK_ONNXRUNTIME_QNN_PATCHES_DIR=${QIMSDK_META_QCOM_DIR}/dynamic-layers/ai/recipes-ml/onnxruntime-qnn/files
-RUN mkdir -p ${QIMSDK_META_QCOM_DIR}                                                            && \
-    git -C ${QIMSDK_META_QCOM_DIR} init                                                         && \
-    git -C ${QIMSDK_META_QCOM_DIR}                                                                 \
-            remote add origin https://github.com/qualcomm-linux/meta-qcom.git                   && \
-    git -C ${QIMSDK_META_QCOM_DIR} fetch --depth 1 origin                                          \
-            "${QIMSDK_ARG_META_QCOM_TAG:-master}"                                               && \
-    git -C ${QIMSDK_META_QCOM_DIR} checkout FETCH_HEAD                                          && \
-    git -C ${QIMSDK_ONNXRUNTIME_QNN_SRC_DIR} am ${QIMSDK_ONNXRUNTIME_QNN_PATCHES_DIR}/0*.patch
 
 # Clone flatbuffers. Use the exact git tag as specified in tflite dependency
 ENV QIMSDK_FLATBUFFERS_23_5_26_SRC_DIR=${QIMSDK_DOWNLOAD_DIR}/flatbuffers_23.5.26
@@ -641,7 +661,6 @@ RUN mkdir -p ${QIMSDK_SRC_DIR}/solutions-microservices                          
     git -C ${QIMSDK_SRC_DIR}/solutions-microservices checkout FETCH_HEAD
 
 # Add development image scripts
-ENV QIMSDK_SCRIPTS=${QIMSDK_BASE_DIR}/scripts/
 COPY scripts ${QIMSDK_SCRIPTS}
 
 # Source container helper scripts from bashrc

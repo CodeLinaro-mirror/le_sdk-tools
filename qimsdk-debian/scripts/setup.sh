@@ -50,6 +50,42 @@ function qimsdk-setup-crosscompilation() {
     export CMAKE_BUILD_PARALLEL_LEVEL=${QIMSDK_MAX_JOBS:-$(nproc)}
 }
 
+# Print the version of a yocto recipe found in the given meta layer directory:
+#   1. PREFERRED_VERSION_<recipe>, if set (a layer is expected to set it at most once)
+#   2. otherwise the highest version among its <recipe>_<version>.bb files
+# A PREFERRED_VERSION ending with '%' is a prefix, resolved against the .bb files like in 2.
+#   $1 - Recipe name (e.g. litert)
+#   $2 - Meta layer directory to search (e.g. the meta-ai checkout)
+function qimsdk-get-recipe-version() {
+    local QIMSDK_RECIPE=${1}
+    local QIMSDK_META_DIR=${2}
+    local QIMSDK_PREFERRED QIMSDK_VERSION
+
+    [ -n "${QIMSDK_RECIPE}" ] && [ -d "${QIMSDK_META_DIR}" ]                                    || {
+        echo "${FUNCNAME[0]}: usage: ${FUNCNAME[0]} <recipe> <existing-meta-dir>" >&2
+        return -1
+    }
+
+    QIMSDK_PREFERRED=$(grep -rhE --include='*.inc' --include='*.conf' --include='*.bb'             \
+            "^\s*PREFERRED_VERSION_${QIMSDK_RECIPE}\s*(\?\?|\?|:)?=" "${QIMSDK_META_DIR}" |        \
+            sed -nE 's/^[^"]*"([^"]*)".*/\1/p' | tail -1)
+
+    [[ -n "${QIMSDK_PREFERRED}" && "${QIMSDK_PREFERRED}" != *% ]]                               && {
+        echo "${QIMSDK_PREFERRED}"
+        return 0
+    }
+
+    QIMSDK_VERSION=$(find "${QIMSDK_META_DIR}"                                                     \
+            -name "${QIMSDK_RECIPE}_${QIMSDK_PREFERRED%\%}*.bb" |                                  \
+            sed -E "s#.*/${QIMSDK_RECIPE}_(.*)\.bb#\1#" | grep -E '^[0-9]' | sort -V | tail -1)
+
+    [ -n "${QIMSDK_VERSION}" ]                                                                  || {
+        echo "${FUNCNAME[0]}: no version found for '${QIMSDK_RECIPE}' in ${QIMSDK_META_DIR}" >&2
+        return -1
+    }
+    echo "${QIMSDK_VERSION}"
+}
+
 # git am wrapper function
 #   $1 - Path to patch file
 function qimsdk-apply-patch() {
@@ -237,3 +273,9 @@ function qimsdk-copy-tf-lite-headers-to-sysroot() {
         rsync -a --relative "${H_FILE_SRC}" "${DST_INC_DIR}"
     done
 }
+
+# Allow calling the functions of this file from a non-bash shell (e.g. Dockerfile RUN):
+#   bash setup.sh <function> [args...]
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    "$@"
+fi
