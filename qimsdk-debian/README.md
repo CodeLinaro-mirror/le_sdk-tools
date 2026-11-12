@@ -16,6 +16,7 @@
     * [Running the qimsdk deploy container](#Running_the_container)
       * [Setting up the platform](#Platform_model_file_and_folder_setup)
       * [How to run the qimsdk deploy container](#Run_the_qimsdk_device_deploy_container)
+    * [Installing QAIRT inside the deploy container](#Installing_QAIRT_deploy)
     * [How to use the qimsdk-debian container](#Using_the_container)
     * [Adding custom user configurations to deploy container](#Adding_custom_user_configurations)
 * [Important notes](#Important_notes)
@@ -453,6 +454,39 @@ adb shell docker run -it -d --net host \
   -v ${HOME}/Downloads/qimsdk_samples:${QIMSDK_CONTAINER_HOME}/Downloads/qimsdk_samples \
   -h qimsdk --name qimsdk <desired-image-name>
 ```
+
+<div id="Installing_QAIRT_deploy">
+
+### Installing QAIRT inside the deploy container
+
+The deploy image ships the QAIRT installer library at `/usr/local/lib/qairt-install.sh`. It provides a single function, `qairt_install`, which installs the QAIRT runtime libraries and Hexagon DSP skels without headers. It is written for POSIX `sh` (dash), so it works under `/bin/sh`.
+
+Notes:
+- Run as root only. The `qimsdk` user cannot install packages.
+- `wget` and `unzip` are installed on demand with `apt-get install -y` if missing, so the image does not ship them. This needs network access to the Debian mirrors.
+- The image sets `ENV=/usr/local/lib/qairt-install.sh`, so interactive `/bin/sh` root sessions have `qairt_install` available.
+- Non-interactive use must source the library first.
+
+Interactive root shell:
+
+```bash
+docker exec -u root -it qimsdk dash
+qairt_install <QAIRT_VERSION>
+```
+
+Non-interactive (single command):
+
+```bash
+docker exec -u root qimsdk sh -c '. /usr/local/lib/qairt-install.sh && qairt_install <QAIRT_VERSION>'
+```
+
+Example:
+
+```bash
+docker exec -u root qimsdk sh -c '. /usr/local/lib/qairt-install.sh && qairt_install 2.47.0.260601'
+```
+
+Optional argument: a second positional argument sets the install prefix for runtime libraries and DSP skels (default `/usr`), for example `qairt_install <QAIRT_VERSION> /opt/qairt`. Headers always install to `/usr/include`. The download scratch dir is `${QIMSDK_DOWNLOAD_DIR}/qairt` when that variable is set, otherwise `/tmp/qairt-download`. The headers-included variant `qairt_install_dev` is used by the build image only.
 
 <div id="Using_the_container">
 

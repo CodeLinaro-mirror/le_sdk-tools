@@ -651,11 +651,16 @@ function qimsdk-cmake-build-qimsdk-base() {
 # Incremental build optional qimsdk src
 function qimsdk-cmake-build-qimsdk() {
     (
-        local IS_QNP_ENABLED=$( [ -n "${QIMSDK_QNP_VERSION:-}" ] && echo ON || echo OFF )
         local IS_ONNX_ENABLED=${QIMSDK_ONNXRUNTIME_COMPILATION}
 
         local ENABLE_GST_PLUGIN_MLQAIRT=$( [ -n "${QIMSDK_QNP_VERSION:-}" ]                     && \
                 [ -d "/usr/include/QAIRT" ] && echo ON || echo OFF )
+
+        local ENABLE_GST_PLUGIN_MLQNN=$( [ -n "${QIMSDK_QNP_VERSION:-}" ]                       && \
+                [ -f "/usr/include/QnnInterface.h" ] && echo ON || echo OFF )
+
+        local ENABLE_GST_PLUGIN_MLSNPE=$( [ -n "${QIMSDK_QNP_VERSION:-}" ]                      && \
+                [ -d "/usr/include/SNPE" ] && echo ON || echo OFF )
 
         # Debian/Ubuntu deviate from upstream Python: distribution-provided modules live in
         #   'lib/python3/dist-packages', NOT in 'lib/pythonX.Y/site-packages'. The latter is
@@ -715,8 +720,8 @@ function qimsdk-cmake-build-qimsdk() {
                 `-DENABLE_GST_PLUGIN_MLTFLITE=ON `
                 `-DENABLE_GST_PLUGIN_MLLITERT=ON `
                 `-DENABLE_GST_PLUGIN_MLONNX=${IS_ONNX_ENABLED} `
-                `-DENABLE_GST_PLUGIN_MLSNPE=${IS_QNP_ENABLED} `
-                `-DENABLE_GST_PLUGIN_MLQNN=${IS_QNP_ENABLED} `
+                `-DENABLE_GST_PLUGIN_MLSNPE=${ENABLE_GST_PLUGIN_MLSNPE} `
+                `-DENABLE_GST_PLUGIN_MLQNN=${ENABLE_GST_PLUGIN_MLQNN} `
                 `-DENABLE_GST_PLUGIN_MLQAIRT=${ENABLE_GST_PLUGIN_MLQAIRT} `
                 `-DENABLE_GST_PLUGIN_MLBIN=ON `
                 `-DENABLE_GST_PLUGIN_MLMETAPARSER=ON `

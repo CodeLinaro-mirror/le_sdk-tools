@@ -119,16 +119,6 @@ ENV QIMSDK_INSTALL_DIR=${QIMSDK_BASE_DIR}/deploy
 ENV QIMSDK_INSTALL_LIB_DIR=${QIMSDK_INSTALL_DIR}/usr/lib
 RUN mkdir -p ${QIMSDK_INSTALL_LIB_DIR}
 
-# Set up dirs used by fastrpc, comprising of skel binaries for each dsp version
-# libfastrpc1 from the QLI archive is built with /usr/share/hexagon-dsp as its config base dir and
-# looks up skels in <base>/hexagon/<arch>, the arch being queried from the DSP itself.
-ENV QIMSDK_V66_CDSP_DIR=${QIMSDK_INSTALL_DIR}/usr/share/hexagon-dsp/hexagon/v66
-ENV QIMSDK_V68_CDSP_DIR=${QIMSDK_INSTALL_DIR}/usr/share/hexagon-dsp/hexagon/v68
-ENV QIMSDK_V73_CDSP_DIR=${QIMSDK_INSTALL_DIR}/usr/share/hexagon-dsp/hexagon/v73
-ENV QIMSDK_V75_CDSP_DIR=${QIMSDK_INSTALL_DIR}/usr/share/hexagon-dsp/hexagon/v75
-RUN mkdir -p ${QIMSDK_V66_CDSP_DIR} ${QIMSDK_V68_CDSP_DIR} ${QIMSDK_V73_CDSP_DIR}                  \
-        ${QIMSDK_V75_CDSP_DIR}
-
 # Add qimsdk debug install directory
 ENV QIMSDK_INSTALL_DEBUG_DIR=${QIMSDK_BASE_DIR}/deploy_dbg
 
@@ -409,6 +399,9 @@ COPY cmake ${QIMSDK_DOWNLOAD_DIR}/cmake
 # Copy Gobject Introspect wrappers
 COPY --chmod=755 g-ir-scripts/ /usr/bin/
 
+# Copy QAIRT install script
+COPY --chmod=644 scripts/qairt-install.sh /usr/local/lib/qairt-install.sh
+
 # Install pyconfig without overwriting existing python packages
 #   the needed file is aarch64-linux-gnu/python3.13/pyconfig.h which is provided from the
 #   python3.13-dev:arm64 apt package. Installing this package leads to deleting necessary packages
@@ -508,88 +501,7 @@ ENV QIMSDK_QNP_VERSION=${QIMSDK_ARG_QNP_VERSION}
 RUN [ -z "$QIMSDK_ARG_QNP_VERSION" ]                                                          && { \
         echo "WARN : QIMSDK_ARG_QNP_VERSION is not provided. Skipping QNN installation." >&2;      \
     } || {                                                                                         \
-        export QIMSDK_QNP_SDK=v${QIMSDK_ARG_QNP_VERSION}.zip                                    && \
-        export QIMSDK_QNN_LIB_PATH=${QIMSDK_DOWNLOAD_DIR}/qairt/${QIMSDK_ARG_QNP_VERSION}/lib/  && \
-        wget -t 10 -T 3600 -P ${QIMSDK_DOWNLOAD_DIR}                                               \
-        https://softwarecenter.qualcomm.com/api/download/software/sdks/Qualcomm_AI_Runtime_Community/All/${QIMSDK_ARG_QNP_VERSION}/${QIMSDK_QNP_SDK} && \
-        cd ${QIMSDK_DOWNLOAD_DIR}                                                               && \
-        unzip ${QIMSDK_QNP_SDK}                                                                 && \
-        rm -f ${QIMSDK_QNP_SDK}                                                                 && \
-        QIMSDK_ARG_QNP_SDK_VERSION=$(ls qairt)                                                  && \
-        cp -r ${QIMSDK_DOWNLOAD_DIR}/qairt/${QIMSDK_ARG_QNP_SDK_VERSION}/include/SNPE/*            \
-            /usr/include/.                                                                      && \
-        cp -r ${QIMSDK_DOWNLOAD_DIR}/qairt/${QIMSDK_ARG_QNP_SDK_VERSION}/include/QNN/*             \
-            /usr/include/.                                                                      && \
-        [ ! -d "${QIMSDK_DOWNLOAD_DIR}/qairt/${QIMSDK_ARG_QNP_SDK_VERSION}/include/QAIRT" ]     || \
-            cp -rf "${QIMSDK_DOWNLOAD_DIR}/qairt/${QIMSDK_ARG_QNP_SDK_VERSION}/include/QAIRT"      \
-            "/usr/include/"                                                                     && \
-        cp ${QIMSDK_QNN_LIB_PATH}/hexagon-v66/unsigned/* ${QIMSDK_V66_CDSP_DIR}/                && \
-        cp ${QIMSDK_QNN_LIB_PATH}/hexagon-v68/unsigned/* ${QIMSDK_V68_CDSP_DIR}/                && \
-        cp ${QIMSDK_QNN_LIB_PATH}/hexagon-v73/unsigned/* ${QIMSDK_V73_CDSP_DIR}/                && \
-        cp ${QIMSDK_QNN_LIB_PATH}/hexagon-v75/unsigned/* ${QIMSDK_V75_CDSP_DIR}/                && \
-        find "${QIMSDK_QNN_LIB_PATH}/aarch64-oe-linux-gcc11.2"                                     \
-            -maxdepth 1 -type f                                                                    \
-            \(                                                                                     \
-                -name 'libQnnGenAiTransformerCpuOpPkg.so' -o                                       \
-                -name 'libhta_hexagon_runtime_qnn.so' -o                                           \
-                -name 'libhta_hexagon_runtime_snpe.so' -o                                          \
-                -name 'libPlatformValidatorShared.so' -o                                           \
-                -name 'libQnnChrometraceProfilingReader.so' -o                                     \
-                -name 'libQnnCpu.so' -o                                                            \
-                -name 'libQnnDspNetRunExtensions.so' -o                                            \
-                -name 'libQnnDsp.so' -o                                                            \
-                -name 'libQnnGenAiTransformerModel.so' -o                                          \
-                -name 'libQnnGenAiTransformer.so' -o                                               \
-                -name 'libQnnGpuNetRunExtensions.so' -o                                            \
-                -name 'libQnnGpuProfilingReader.so' -o                                             \
-                -name 'libQnnGpu.so' -o                                                            \
-                -name 'libQnnHtaNetRunExtensions.so' -o                                            \
-                -name 'libQnnHta.so' -o                                                            \
-                -name 'libQnnHtpNetRunExtensions.so' -o                                            \
-                -name 'libQnnHtpOptraceProfilingReader.so' -o                                      \
-                -name 'libQnnHtpPrepare.so' -o                                                     \
-                -name 'libQnnHtpProfilingReader.so' -o                                             \
-                -name 'libQnnHtp.so' -o                                                            \
-                -name 'libQnnDspV66Stub.so' -o                                                     \
-                -name 'libQnnDspV66CalculatorStub.so' -o                                           \
-                -name 'libQnnHtpV68CalculatorStub.so' -o                                           \
-                -name 'libQnnHtpV68Stub.so' -o                                                     \
-                -name 'libQnnHtpV73CalculatorStub.so' -o                                           \
-                -name 'libQnnHtpV73Stub.so' -o                                                     \
-                -name 'libQnnHtpV75CalculatorStub.so' -o                                           \
-                -name 'libQnnHtpV75Stub.so' -o                                                     \
-                -name 'libQnnIr.so' -o                                                             \
-                -name 'libQnnJsonProfilingReader.so' -o                                            \
-                -name 'libQnnModelDlc.so' -o                                                       \
-                -name 'libQnnSaver.so' -o                                                          \
-                -name 'libQnnSystem.so' -o                                                         \
-                -name 'libQnnTFLiteDelegate.so' -o                                                 \
-                -name 'libSnpeHta.so' -o                                                           \
-                -name 'libSnpeHtpPrepare.so' -o                                                    \
-                -name 'libSnpeDspV66Stub.so' -o                                                    \
-                -name 'libSnpeHtpV68CalculatorStub.so' -o                                          \
-                -name 'libSnpeHtpV68Stub.so' -o                                                    \
-                -name 'libSnpeHtpV73CalculatorStub.so' -o                                          \
-                -name 'libSnpeHtpV73Stub.so' -o                                                    \
-                -name 'libSnpeHtpV75CalculatorStub.so' -o                                          \
-                -name 'libSnpeHtpV75Stub.so' -o                                                    \
-                -name 'libSNPE.so' -o                                                              \
-                -name 'libQairtSystem.so' -o                                                       \
-                -name 'libQairtDspV66Stub.so' -o                                                   \
-                -name 'libQairtHtpV68Stub.so' -o                                                   \
-                -name 'libQairtHtpV73Stub.so' -o                                                   \
-                -name 'libQairtHtpV75Stub.so' -o                                                   \
-                -name 'libQairtHtpPrepare.so' -o                                                   \
-                -name 'libQairtHtpBackendExtensions.so' -o                                         \
-                -name 'libQairtGpuBackendExtensions.so' -o                                         \
-                -name 'libQairtGpu.so' -o                                                          \
-                -name 'libQairtDsp.so' -o                                                          \
-                -name 'libQairtCpuBackendExtensions.so' -o                                         \
-                -name 'libQairtCpu.so' -o                                                          \
-                -name 'libQairtHtp.so' -o                                                          \
-                -name 'libQairtDspBackendExtensions.so'                                            \
-            \)                                                                                     \
-            -exec cp -t "${QIMSDK_INSTALL_LIB_DIR}/" {} +;                                         \
+        sh -c ". /usr/local/lib/qairt-install.sh && qairt_install_dev \"${QIMSDK_ARG_QNP_VERSION}\" \"${QIMSDK_INSTALL_DIR}/usr\""; \
     }
 
 # camera-service: fetch
@@ -849,6 +761,11 @@ RUN echo '[ -f /etc/profile.d/qimsdk-gpu.sh ] && . /etc/profile.d/qimsdk-gpu.sh'
 # Copy entrypoint files which allow us to drop priveleges after resolving socket ownership
 COPY entrypoint.sh /bin/entrypoint.sh
 COPY .bash_aliases /root/.bash_aliases
+
+# QAIRT install functions for runtime use: qairt-install <QAIRT_VERSION> (no headers).
+# POSIX sh file, loaded for interactive /bin/sh sessions via ENV (dash reads $ENV, not .bashrc).
+COPY --chmod=644 scripts/qairt-install.sh /usr/local/lib/qairt-install.sh
+ENV ENV=/usr/local/lib/qairt-install.sh
 
 # Create an image where a detached container can run indefinitely
 ENTRYPOINT ["/bin/entrypoint.sh"]
