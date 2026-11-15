@@ -543,29 +543,6 @@ COPY --from=qimsdk_dev_image --chmod=755                                        
     ${QIMSDK_BASE_DIR}/src/gst-plugins-qti-oss/gst-plugin-tools/gst-scripts/demo_setup_wizard.sh   \
     /usr/bin
 
-# Copy qimsdk microservices shell scripts
-COPY --from=qimsdk_dev_image --chmod=755                                                           \
-        ${QIMSDK_BASE_DIR}/src/solutions-microservices/pipelines/24-stream-ai-concurrency/qimsdk_24_stream_ai_concurrency.sh \
-        /usr/bin/
-COPY --from=qimsdk_dev_image --chmod=755                                                           \
-        ${QIMSDK_BASE_DIR}/src/solutions-microservices/pipelines/access-control/qimsdk_access_control.sh  \
-        /usr/bin/
-COPY --from=qimsdk_dev_image --chmod=755                                                           \
-        ${QIMSDK_BASE_DIR}/src/solutions-microservices/pipelines/daisy-chain/qimsdk_daisy_chain.sh        \
-        /usr/bin/
-COPY --from=qimsdk_dev_image --chmod=755                                                           \
-        ${QIMSDK_BASE_DIR}/src/solutions-microservices/pipelines/person-detect/qimsdk_person_detect.sh    \
-        /usr/bin/
-COPY --from=qimsdk_dev_image --chmod=755                                                           \
-        ${QIMSDK_BASE_DIR}/src/solutions-microservices/pipelines/ppe/qimsdk_ppe.sh                        \
-        /usr/bin/
-COPY --from=qimsdk_dev_image --chmod=755                                                           \
-        ${QIMSDK_BASE_DIR}/src/solutions-microservices/pipelines/rz/qimsdk_restricted_zone.sh             \
-        /usr/bin/
-COPY --from=qimsdk_dev_image --chmod=755                                                           \
-        ${QIMSDK_BASE_DIR}/src/solutions-microservices/pipelines/fire-smoke-detect/qimsdk_fire_smoke_detect.sh  \
-        /usr/bin/
-
 # Add json file with content of runtime flags
 ENV QIMSDK_RUNTIME_FLAGS_DIR=/opt/qti/runtime_flags/
 RUN mkdir -p ${QIMSDK_RUNTIME_FLAGS_DIR}
