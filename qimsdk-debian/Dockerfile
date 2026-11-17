@@ -25,9 +25,23 @@ RUN {                                                                           
         echo 'Pin-Priority: 900';                                                                  \
     } > /etc/apt/preferences.d/debian-backports.pref
 
+# Install wget, gpg, curl and ca-certificates and download qli signing-keys.asc
+RUN DEBIAN_FRONTEND=noninteractive apt-get update                                               && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends wget gpg curl        \
+            ca-certificates                                                                     && \
+    update-ca-certificates                                                                      && \
+    mkdir -p /etc/apt/keyrings                                                                  && \
+    wget -O /etc/apt/keyrings/qli-archive-keyring.asc                                              \
+            https://deb.debusine.qualcomm.com/qualcomm/qli/signing-keys.asc                     && \
+    apt-get clean                                                                               && \
+    rm -rf /var/lib/apt/lists* /var/tmp/*
+
+# Add the QLI Debian archive configuration for build-stage package installation.
+COPY apt/ /etc/apt/
+
 # Packages installed for the native arch, needed to establish the debian/rules build system:
-#   fakeroot git tar unzip ssh rsync bash-completion jq cmake android-tools-adb wget pipx
-#   xz-utils gobject-introspection flex bison locales-all ninja-build gpg curl devscripts
+#   fakeroot git tar unzip ssh rsync bash-completion jq cmake android-tools-adb pipx
+#   xz-utils gobject-introspection flex bison locales-all ninja-build devscripts
 #   debhelper crossbuild-essential-arm64 binutils-aarch64-linux-gnu pkgconf:arm64 libc6:arm64
 #   libgcc-s1:arm64 libstdc++6:arm64
 
@@ -47,10 +61,11 @@ RUN {                                                                           
 #  gst-plugin-rtspbin:            libgstrtspserver-1.0-dev:arm64
 #  gst-plugin-restricted-zonedbg: libgstreamer-plugins-bad1.0-dev:arm64
 #  gst-plugin-objtracker:         libeigen3-dev:arm64
+#  gst-plugin-mlqairt:            libfastrpc-dev
 #  App Builder SDK (cpp):         libyaml-cpp-dev:arm64
-
-# build time dependencies, needed for fast-rpc compilation:
-#  libyaml-dev:arm64, libbsd-dev:arm64
+#  Smartvenc:                     libqimsdk-smartvenc-dev:arm64
+#  FastCV:                        libfastcvopt-dev:arm64
+#  gst-plugin-qmmfsrc:            liburm-dev:arm64
 
 # build time dependencies, needed for camera-service compilation:
 #  libprotobuf-dev:arm64, protobuf-compiler:arm64
@@ -75,11 +90,12 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update                               
             debhelper libprotobuf-dev:arm64 protobuf-compiler:arm64 crossbuild-essential-arm64     \
             binutils-aarch64-linux-gnu python-gi-dev python3.13-dev libgdbm-dev systemtap-sdt-dev  \
             pkgconf:arm64 libc6:arm64 libgcc-s1:arm64 libstdc++6:arm64                             \
-            dpkg-dev libyaml-dev:arm64 libbsd-dev:arm64 libeigen3-dev:arm64                        \
+            dpkg-dev libeigen3-dev:arm64 libfastrpc-dev:arm64                                      \
             libgstrtspserver-1.0-dev:arm64 libmosquitto-dev:arm64 libcairo-dev:arm64               \
             libjson-glib-dev:arm64 libhiredis-dev:arm64 libgstreamer-plugins-bad1.0-dev:arm64      \
             libdrm-dev:arm64 libgraphene-1.0-dev:arm64 opencl-headers:arm64 libdb-dev:arm64        \
             libyaml-cpp-dev:arm64 libpipewire-0.3-dev:arm64 libspa-0.2-dev:arm64                   \
+            libqimsdk-smartvenc-dev:arm64 libfastcvopt-dev:arm64 liburm-dev:arm64                  \
             python3-build python3-venv                                                          && \
     apt-get build-dep -a arm64 -y gst-plugins-base1.0 gst-plugins-good1.0                       && \
     apt -y upgrade                                                                              && \
@@ -104,10 +120,12 @@ ENV QIMSDK_INSTALL_LIB_DIR=${QIMSDK_INSTALL_DIR}/usr/lib
 RUN mkdir -p ${QIMSDK_INSTALL_LIB_DIR}
 
 # Set up dirs used by fastrpc, comprising of skel binaries for each dsp version
-ENV QIMSDK_V66_CDSP_DIR=${QIMSDK_INSTALL_DIR}/usr/share/qcom/v66
-ENV QIMSDK_V68_CDSP_DIR=${QIMSDK_INSTALL_DIR}/usr/share/qcom/v68
-ENV QIMSDK_V73_CDSP_DIR=${QIMSDK_INSTALL_DIR}/usr/share/qcom/v73
-ENV QIMSDK_V75_CDSP_DIR=${QIMSDK_INSTALL_DIR}/usr/share/qcom/v75
+# libfastrpc1 from the QLI archive is built with /usr/share/hexagon-dsp as its config base dir and
+# looks up skels in <base>/hexagon/<arch>, the arch being queried from the DSP itself.
+ENV QIMSDK_V66_CDSP_DIR=${QIMSDK_INSTALL_DIR}/usr/share/hexagon-dsp/hexagon/v66
+ENV QIMSDK_V68_CDSP_DIR=${QIMSDK_INSTALL_DIR}/usr/share/hexagon-dsp/hexagon/v68
+ENV QIMSDK_V73_CDSP_DIR=${QIMSDK_INSTALL_DIR}/usr/share/hexagon-dsp/hexagon/v73
+ENV QIMSDK_V75_CDSP_DIR=${QIMSDK_INSTALL_DIR}/usr/share/hexagon-dsp/hexagon/v75
 RUN mkdir -p ${QIMSDK_V66_CDSP_DIR} ${QIMSDK_V68_CDSP_DIR} ${QIMSDK_V73_CDSP_DIR}                  \
         ${QIMSDK_V75_CDSP_DIR}
 
@@ -132,18 +150,10 @@ RUN mkdir -p ${QIMSDK_LOGS_DIR}
 ENV QIMSDK_DOWNLOAD_DIR=${QIMSDK_BASE_DIR}/downloads
 RUN mkdir -p ${QIMSDK_DOWNLOAD_DIR}
 
-# Add the Ubuntu QCOM PPA as source-only (safe to fetch source on Debian)
-RUN install -d -m 0755 /etc/apt/keyrings                                                        && \
-    curl -fsSL "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x33EF0ACBC6FE252590ABBAF21C70EB0C444248D7" | \
-            gpg --dearmor -o /etc/apt/keyrings/qcom-ppa.gpg                                     && \
-    echo "deb-src [signed-by=/etc/apt/keyrings/qcom-ppa.gpg] https://ppa.launchpadcontent.net/ubuntu-qcom-iot/qcom-ppa/ubuntu noble main" \
-            > /etc/apt/sources.list.d/qcom-ppa-src.list
-
-# Update and clean, fetch dma buf heap and GStreamer base, good, bad plugins and python3.13
+# Update and clean, fetch GStreamer base, good, bad plugins and python3.13
 RUN DEBIAN_FRONTEND=noninteractive apt-get update                                               && \
     cd ${QIMSDK_DOWNLOAD_DIR}                                                                   && \
-    apt source gst-plugins-base1.0 gst-plugins-good1.0 gst-plugins-bad1.0 qcom-libdmabufheap       \
-                python3.13                                                                      && \
+    apt source gst-plugins-base1.0 gst-plugins-good1.0 gst-plugins-bad1.0 python3.13            && \
     apt-get autoremove -y                                                                       && \
     apt-get clean                                                                               && \
     rm -rf /var/lib/apt/lists* /var/tmp/*
@@ -423,8 +433,7 @@ RUN cd ${QIMSDK_DOWNLOAD_DIR}                                                   
         RANLIB=${TARGET_TRIPLET}-ranlib                                                         && \
         CONFIGURE_ARGS="--host=${TARGET_TRIPLET} --build=$(gcc -dumpmachine) --with-build-python"; \
     }                                                                                           && \
-    CFLAGS='-UMACHINE_NAME_PATH -DMACHINE_NAME_PATH=\"/run/device-model\"'                         \
-        CC="${CC}" AR="${AR}" RANLIB="${RANLIB}"                                                   \
+    CC="${CC}" AR="${AR}" RANLIB="${RANLIB}"                                                       \
         ac_cv_file__dev_ptmx=yes                                                                   \
         ac_cv_file__dev_ptc=no                                                                     \
         ../configure --enable-loadable-sqlite-extensions                                           \
@@ -480,63 +489,6 @@ set_target_properties(camera_metadata PROPERTIES
 
 install(TARGETS camera_metadata DESTINATION lib)
 EOF
-
-# Build qcom-libdmabufheap
-RUN cd ${QIMSDK_DOWNLOAD_DIR}                                                                   && \
-    cd $(ls -d qcom-libdmabufheap-* | head -n1)                                                 && \
-    MAKEFLAGS="-j${QIMSDK_ARG_MAX_JOBS:-$(nproc)}"                                                 \
-    DEB_BUILD_OPTIONS="nocheck parallel=${QIMSDK_ARG_MAX_JOBS:-$(nproc)}" dpkg-buildpackage -b -us -uc -aarm64
-
-# Build fastrpc
-RUN cd "${QIMSDK_DOWNLOAD_DIR}"                                                                 && \
-    mkdir -p fastrpc                                                                            && \
-    git -C fastrpc init                                                                         && \
-    git -C fastrpc remote add origin https://github.com/quic/fastrpc.git                        && \
-    git -C fastrpc fetch --depth 1 origin v1.0.8                                                && \
-    git -C fastrpc checkout FETCH_HEAD                                                          && \
-    cd fastrpc                                                                                  && \
-    autoreconf -is                                                                              && \
-    BUILD_ARCH="$(dpkg --print-architecture)"                                                   && \
-    TARGET_ARCH=arm64                                                                           && \
-    TARGET_TRIPLET=aarch64-linux-gnu                                                            && \
-    PREFIX="${QIMSDK_INSTALL_DIR}/usr"                                                          && \
-    LIBDIR="${PREFIX}/lib/${TARGET_TRIPLET}"                                                    && \
-    [ "${BUILD_ARCH}" = "${TARGET_ARCH}" ]                                                    && { \
-        CC=gcc                                                                                  && \
-        AR=ar                                                                                   && \
-        RANLIB=ranlib                                                                           && \
-        CONFIGURE_ARGS="";                                                                         \
-    } || {                                                                                         \
-        CC=${TARGET_TRIPLET}-gcc                                                                && \
-        AR=${TARGET_TRIPLET}-ar                                                                 && \
-        RANLIB=${TARGET_TRIPLET}-ranlib                                                         && \
-        CONFIGURE_ARGS="--host=${TARGET_TRIPLET}";                                                 \
-    }                                                                                           && \
-    CFLAGS='-UMACHINE_NAME_PATH -DMACHINE_NAME_PATH=\"/run/device-model\"'                         \
-        CC="${CC}" AR="${AR}" RANLIB="${RANLIB}"                                                   \
-        ./configure                                                                                \
-            ${CONFIGURE_ARGS}                                                                      \
-            --prefix="${PREFIX}"                                                                   \
-            --libdir="${LIBDIR}"                                                                && \
-    make -j"${QIMSDK_ARG_MAX_JOBS:-$(nproc)}"                                                   && \
-    cp ./src/.libs/libcdsprpc.so* ${QIMSDK_INSTALL_DIR}/usr/lib/                                && \
-    aarch64-linux-gnu-strip ${QIMSDK_INSTALL_DIR}/usr/lib/libcdsprpc.so*
-
-# Add the QLI Debian archive configuration for build-stage package installation.
-COPY apt/ /etc/apt/
-
-# Fetch the QLI archive signing key and install QLI archive packages.
-# Smartvenc:                    libqimsdk-smartvenc-dev:arm64
-# FastCV:                       libfastcvopt-dev:arm64
-# gst-plugin-qmmfsrc:           liburm-dev:arm64
-RUN mkdir -p /etc/apt/keyrings                                                                  && \
-    wget -O /etc/apt/keyrings/qli-archive-keyring.asc                                              \
-            https://deb.debusine.qualcomm.com/qualcomm/qli/signing-keys.asc                     && \
-    DEBIAN_FRONTEND=noninteractive apt-get update                                               && \
-    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends                      \
-            libqimsdk-smartvenc-dev:arm64 libfastcvopt-dev:arm64 liburm-dev:arm64               && \
-    apt-get clean                                                                               && \
-    rm -rf /var/lib/apt/lists* /var/tmp/*
 
 # gst-qti-oss-patches: fetch
 ARG QIMSDK_ARG_GST_QTI_OSS_PATCHES_TAG
@@ -701,7 +653,6 @@ RUN cp ${QIMSDK_DOWNLOAD_DIR}/*base-1.0_* ${QIMSDK_DOWNLOAD_DIR}/*alsa_*        
        ${QIMSDK_DOWNLOAD_DIR}/*pulseaudio_* ${QIMSDK_DOWNLOAD_DIR}/*x_*                            \
        ${QIMSDK_DOWNLOAD_DIR}/*base1.0-0_1* ${QIMSDK_DOWNLOAD_DIR}/*bad_*                          \
        ${QIMSDK_DOWNLOAD_DIR}/*bad1.0-0_1*                                                         \
-       ${QIMSDK_DOWNLOAD_DIR}/qcom-libdmabufheap_*_arm64.deb                                       \
        ${QIMSDK_DOWNLOAD_DIR}/debs/
 
 # --------------------------------------------------------------------------------------------------
@@ -752,7 +703,6 @@ COPY --from=qimsdk_build /mnt/work/downloads/debs ${QIMSDK_DEB_DIR}
 #  software encoder needed for
 #    rtspsrc usecases:            gstreamer1.0-plugins-ugly
 #  pulseaudio runtime dependency: pulseaudio
-#  fast rpc runtime dependency:   libyaml-0-2:arm64
 #  App Builder SDK (cpp)
 #    runtime dependency:          libyaml-cpp0.8
 #  WebRTC runtime dependency:     gstreamer1.0-nice
@@ -769,7 +719,7 @@ RUN apt-get update                                                              
             adduser gosu bash-completion nano libhiredis1.1.0 ${QIMSDK_DEB_DIR}/*.deb              \
             gstreamer1.0-tools libgstrtspserver-1.0-0 libopencv-imgproc410 libxv1                  \
             gstreamer1.0-nice libpulse0 librdkafka1 gstreamer1.0-plugins-ugly gir1.2-gst-1.0       \
-            libyaml-0-2 mesa-vulkan-drivers libyaml-cpp0.8 libprotobuf32t64                     && \
+            mesa-vulkan-drivers libyaml-cpp0.8 libprotobuf32t64                                 && \
     apt -y upgrade                                                                              && \
     apt-get autoremove -y                                                                       && \
     apt-get clean                                                                               && \
@@ -806,79 +756,21 @@ COPY apt/ /etc/apt/
 #   packages.
 # Smartvenc: libqimsdk-smartvenc1
 # FastCV:    libfastcvopt1, qcom-fastcv-binaries
+# FastRPC:   libfastrpc1
+# NOTE: libfastrpc1 is already pulled in as a dependency of libfastcvopt1, but QNN/SNPE need it
+# on their own, so it is listed explicitly instead of relying on FastCV to bring it in.
+# The QAIRT HTP/DSP stubs record the unversioned 'libcdsprpc.so' as NEEDED, which only
+# libfastrpc-dev ships; a symlink is created instead to keep the dev package out of the image.
 COPY --from=qimsdk_build /etc/apt/keyrings/qli-archive-keyring.asc                                 \
             /etc/apt/keyrings/qli-archive-keyring.asc
 RUN DEBIAN_FRONTEND=noninteractive apt-get update                                               && \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends                      \
-            libqimsdk-smartvenc1 libfastcvopt1 qcom-fastcv-binaries                                \
+            libqimsdk-smartvenc1 libfastcvopt1 qcom-fastcv-binaries libfastrpc1                    \
             userspace-resource-manager userspace-resource-manager-extensions                    && \
+    ln -sf /usr/lib/aarch64-linux-gnu/libcdsprpc.so.1 /usr/lib/aarch64-linux-gnu/libcdsprpc.so  && \
     apt-get autoremove -y                                                                       && \
     apt-get clean                                                                               && \
     rm -rf /var/lib/apt/lists* /var/tmp/*
-
-# Create yaml file specifying directories of dsp skel binaries needed for fastrpc
-RUN mkdir -p /usr/share/qcom/conf.d                                                             && \
-    {                                                                                              \
-        echo '# Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.';               \
-        echo '# SPDX-License-Identifier: MIT';                                                     \
-        echo 'machines:';                                                                          \
-        echo '  Qualcomm Technologies, Inc. SDM845 HDK:';                                          \
-        echo '    DSP_LIBRARY_PATH: v66';                                                          \
-        echo '  Qualcomm QCS615 IQ 615 EVK:';                                                      \
-        echo '    DSP_LIBRARY_PATH: v66';                                                          \
-        echo '  Qualcomm Technologies, Inc. QCS615 Ride (IQ-615 Beta EVK):';                       \
-        echo '    DSP_LIBRARY_PATH: v66';                                                          \
-        echo '  Qualcomm Technologies, Inc. Shikra IQS EVK:';                                      \
-        echo '    DSP_LIBRARY_PATH: v66';                                                          \
-        echo '  Qualcomm Technologies, Inc. Shikra CQS EVK:';                                      \
-        echo '    DSP_LIBRARY_PATH: v66';                                                          \
-        echo '  Qualcomm Technologies, Inc. Shikra CQM EVK:';                                      \
-        echo '    DSP_LIBRARY_PATH: v66';                                                          \
-        echo '  Qualcomm Technologies, Inc. Robotics RB3gen2:';                                    \
-        echo '    DSP_LIBRARY_PATH: v68';                                                          \
-        echo '  Qualcomm Technologies, Inc. Robotics RB3gen2 addons vision mezz platform:';        \
-        echo '    DSP_LIBRARY_PATH: v68';                                                          \
-        echo '  Qualcomm Technologies, Inc. Glymur CRD:';                                          \
-        echo '    DSP_LIBRARY_PATH: v68';                                                          \
-        echo '  Qualcomm Technologies, Inc. Kaanapali MTP:';                                       \
-        echo '    DSP_LIBRARY_PATH: v68';                                                          \
-        echo '  Qualcomm Technologies, Inc. QCM6490 IDP:';                                         \
-        echo '    DSP_LIBRARY_PATH: v68';                                                          \
-        echo '  Thundercomm RUBIK Pi 3:';                                                          \
-        echo '    DSP_LIBRARY_PATH: v68';                                                          \
-        echo '  Radxa Dragon Q6A:';                                                                \
-        echo '    DSP_LIBRARY_PATH: v68';                                                          \
-        echo '  Qualcomm Technologies, Inc. Robotics RB5:';                                        \
-        echo '    DSP_LIBRARY_PATH: v68';                                                          \
-        echo '  Qualcomm Technologies, Inc. Lemans EVK:';                                          \
-        echo '    DSP_LIBRARY_PATH: v73';                                                          \
-        echo '  Qualcomm Technologies, Inc. Addons IQ 9075 EVK:';                                  \
-        echo '    DSP_LIBRARY_PATH: v73';                                                          \
-        echo '  Qualcomm Technologies, Inc. Hamoa IoT EVK:';                                       \
-        echo '    DSP_LIBRARY_PATH: v73';                                                          \
-        echo '  Qualcomm Technologies, Inc. Purwa IoT EVK:';                                       \
-        echo '    DSP_LIBRARY_PATH: v73';                                                          \
-        echo '  Qualcomm Technologies, Inc. SM8750 MTP:';                                          \
-        echo '    DSP_LIBRARY_PATH: v73';                                                          \
-        echo '  Qualcomm SA8775P Ride:';                                                           \
-        echo '    DSP_LIBRARY_PATH: v73';                                                          \
-        echo '  Qualcomm SA8775P Ride Rev3:';                                                      \
-        echo '    DSP_LIBRARY_PATH: v73';                                                          \
-        echo '  Qualcomm Technologies, Inc. Lemans Ride:';                                         \
-        echo '    DSP_LIBRARY_PATH: v73';                                                          \
-        echo '  Qualcomm Technologies, Inc. Lemans Ride Rev3:';                                    \
-        echo '    DSP_LIBRARY_PATH: v73';                                                          \
-        echo '  Arduino VENTUNO Q:';                                                               \
-        echo '    DSP_LIBRARY_PATH: v75';                                                          \
-        echo '  Qualcomm Technologies, Inc. Monaco EVK:';                                          \
-        echo '    DSP_LIBRARY_PATH: v75';                                                          \
-        echo '  Qualcomm Technologies, Inc. IQ8 8275 Pro SKU EVK:';                                \
-        echo '    DSP_LIBRARY_PATH: v75';                                                          \
-        echo '  Qualcomm Technologies, Inc. Monaco Monza addons:';                                 \
-        echo '    DSP_LIBRARY_PATH: v75';                                                          \
-        echo '  Qualcomm Technologies, Inc. QCS8300 Ride:';                                        \
-        echo '    DSP_LIBRARY_PATH: v75';                                                          \
-    } > /usr/share/qcom/conf.d/hexagon-dsp-binaries.yaml
 
 # Create USER and add to video group for accessing v4ls devices
 RUN addgroup qcom                                                                               && \
