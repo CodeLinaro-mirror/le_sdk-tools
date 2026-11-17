@@ -582,6 +582,18 @@ function qimsdk-cmake-clean-onnxruntime() {
             print-green "${FUNCNAME} completed successfully!"
 }
 
+# CMake Build solutions-microservices
+qimsdk-cmake-build-solutions-microservices() {
+    qimsdk-cmake-build ${QIMSDK_SRC_DIR}/solutions-microservices /usr                           && \
+        print-green "${FUNCNAME} completed successfully!"
+}
+
+# CMake Clean solutions-microservices
+function qimsdk-cmake-clean-solutions-microservices() {
+    rm -rf ${QIMSDK_BUILD_DIR}/solutions-microservices                                          && \
+            print-green "${FUNCNAME} completed successfully!"
+}
+
 # Configure and build gst plugins
 function qimsdk-incremental-build-qti() {
 
@@ -678,6 +690,7 @@ function qimsdk-incremental-build() {
             qimsdk-cmake-build-onnx                                                             && \
             qimsdk-cmake-build-onnxruntime                                                      && \
             qimsdk-incremental-build-qti                                                        && \
+            qimsdk-cmake-build-solutions-microservices                                          && \
             print-green "QIMSDK GStreamer targets built successfully !!!"
 }
 
