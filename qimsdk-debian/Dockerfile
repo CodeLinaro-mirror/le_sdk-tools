@@ -232,6 +232,10 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update && apt-get install -y librdkaf
 ARG QIMSDK_ARG_MAX_JOBS
 ENV QIMSDK_MAX_JOBS="${QIMSDK_ARG_MAX_JOBS}"
 
+# Argument to enable onnxruntime workflows in build, onnx needs to be disabled by default for now
+ARG QIMSDK_ARG_ONNXRUNTIME_COMPILATION="OFF"
+ENV QIMSDK_ONNXRUNTIME_COMPILATION=${QIMSDK_ARG_ONNXRUNTIME_COMPILATION}
+
 # Clone the yocto meta layers. The versions of tflite, litert and onnxruntime-qnn are taken from
 #  their recipes in these layers, so qimsdk always follows the platform yocto.
 ARG QIMSDK_ARG_META_QCOM_DISTRO_TAG
@@ -259,13 +263,15 @@ RUN mkdir -p ${QIMSDK_META_AI_DIR}                                              
 ARG QIMSDK_ARG_META_QCOM_TAG
 ENV QIMSDK_META_QCOM_DIR=${QIMSDK_DOWNLOAD_DIR}/meta-qcom
 ENV QIMSDK_ONNXRUNTIME_QNN_PATCHES_DIR=${QIMSDK_META_QCOM_DIR}/dynamic-layers/ai/recipes-ml/onnxruntime-qnn/files
-RUN mkdir -p ${QIMSDK_META_QCOM_DIR}                                                            && \
-    git -C ${QIMSDK_META_QCOM_DIR} init                                                         && \
-    git -C ${QIMSDK_META_QCOM_DIR}                                                                 \
-            remote add origin https://github.com/qualcomm-linux/meta-qcom.git                   && \
-    git -C ${QIMSDK_META_QCOM_DIR} fetch --depth 1 origin                                          \
-            "${QIMSDK_ARG_META_QCOM_TAG:-master}"                                               && \
-    git -C ${QIMSDK_META_QCOM_DIR} checkout FETCH_HEAD
+RUN [ "${QIMSDK_ONNXRUNTIME_COMPILATION}" = "OFF" ]                                           || { \
+        mkdir -p ${QIMSDK_META_QCOM_DIR}                                                        && \
+        git -C ${QIMSDK_META_QCOM_DIR} init                                                     && \
+        git -C ${QIMSDK_META_QCOM_DIR}                                                             \
+                remote add origin https://github.com/qualcomm-linux/meta-qcom.git               && \
+        git -C ${QIMSDK_META_QCOM_DIR} fetch --depth 1 origin                                      \
+                "${QIMSDK_ARG_META_QCOM_TAG:-master}"                                           && \
+        git -C ${QIMSDK_META_QCOM_DIR} checkout FETCH_HEAD;                                        \
+    }
 
 # Copy only setup.sh (recipe version helpers) so other script changes don't invalidate the clone
 #  layers, which could cost long time
@@ -324,41 +330,45 @@ RUN QIMSDK_LITERT_VERSION=$(bash ${QIMSDK_SCRIPTS}/setup.sh qimsdk-get-recipe-ve
 #  cloned before onnx and onnxruntime because its cmake/deps.txt declares the versions of those it
 #  was validated against, which are used to clone the two below.
 ENV QIMSDK_ONNXRUNTIME_QNN_SRC_DIR=${QIMSDK_DOWNLOAD_DIR}/onnxruntime-qnn
-RUN QIMSDK_ONNXRUNTIME_QNN_VERSION=$(bash ${QIMSDK_SCRIPTS}/setup.sh                               \
-            qimsdk-get-recipe-version onnxruntime-qnn ${QIMSDK_META_QCOM_DIR})                  && \
-    echo "Using onnxruntime-qnn ${QIMSDK_ONNXRUNTIME_QNN_VERSION}"                              && \
-    mkdir -p ${QIMSDK_ONNXRUNTIME_QNN_SRC_DIR}                                                  && \
-    git -C ${QIMSDK_ONNXRUNTIME_QNN_SRC_DIR} init                                               && \
-    git -C ${QIMSDK_ONNXRUNTIME_QNN_SRC_DIR}                                                       \
-            remote add origin https://github.com/onnxruntime/onnxruntime-qnn                    && \
-    git -C ${QIMSDK_ONNXRUNTIME_QNN_SRC_DIR} fetch --depth 1 --no-tags origin                      \
-            v${QIMSDK_ONNXRUNTIME_QNN_VERSION}                                                  && \
-    git -C ${QIMSDK_ONNXRUNTIME_QNN_SRC_DIR} checkout FETCH_HEAD                                && \
-    git -C ${QIMSDK_ONNXRUNTIME_QNN_SRC_DIR} am ${QIMSDK_ONNXRUNTIME_QNN_PATCHES_DIR}/0*.patch
+RUN [ "${QIMSDK_ONNXRUNTIME_COMPILATION}" = "OFF" ]                                           || { \
+        QIMSDK_ONNXRUNTIME_QNN_VERSION=$(bash ${QIMSDK_SCRIPTS}/setup.sh                           \
+                qimsdk-get-recipe-version onnxruntime-qnn ${QIMSDK_META_QCOM_DIR})              && \
+        echo "Using onnxruntime-qnn ${QIMSDK_ONNXRUNTIME_QNN_VERSION}"                          && \
+        mkdir -p ${QIMSDK_ONNXRUNTIME_QNN_SRC_DIR}                                              && \
+        git -C ${QIMSDK_ONNXRUNTIME_QNN_SRC_DIR} init                                           && \
+        git -C ${QIMSDK_ONNXRUNTIME_QNN_SRC_DIR}                                                   \
+                remote add origin https://github.com/onnxruntime/onnxruntime-qnn                && \
+        git -C ${QIMSDK_ONNXRUNTIME_QNN_SRC_DIR} fetch --depth 1 --no-tags origin                  \
+                v${QIMSDK_ONNXRUNTIME_QNN_VERSION}                                              && \
+        git -C ${QIMSDK_ONNXRUNTIME_QNN_SRC_DIR} checkout FETCH_HEAD                            && \
+        git -C ${QIMSDK_ONNXRUNTIME_QNN_SRC_DIR} am ${QIMSDK_ONNXRUNTIME_QNN_PATCHES_DIR}/0*.patch; \
+    }
 
 # Clone onnx and onnxruntime on the release branches onnxruntime-qnn pins for
 #  them in cmake/deps.txt.
 ENV QIMSDK_ONNX_SRC_DIR=${QIMSDK_DOWNLOAD_DIR}/onnx
 ENV QIMSDK_ONNXRUNTIME_SRC_DIR=${QIMSDK_DOWNLOAD_DIR}/onnxruntime
-RUN QIMSDK_ONNX_DEPS_FILE=${QIMSDK_ONNXRUNTIME_QNN_SRC_DIR}/cmake/deps.txt                      && \
-    QIMSDK_ONNX_SRC_BRANCH=$(grep "onnx;" ${QIMSDK_ONNX_DEPS_FILE}                                 \
-        | rev | cut -d '/' -f 1 | rev | sed -E 's#.*v([0-9.]+)\.zip;.*#rel-\1#')                && \
-    QIMSDK_ONNXRUNTIME_SRC_BRANCH=$(grep "ort_core;" ${QIMSDK_ONNX_DEPS_FILE}                      \
-        | rev | cut -d '/' -f 1 | rev | sed -E 's#.*v([0-9.]+)\.zip;.*#rel-\1#')                && \
-    mkdir -p ${QIMSDK_ONNX_SRC_DIR}                                                             && \
-    git -C ${QIMSDK_ONNX_SRC_DIR} init                                                          && \
-    git -C ${QIMSDK_ONNX_SRC_DIR}                                                                  \
-            remote add origin https://github.com/onnx/onnx.git                                  && \
-    git -C ${QIMSDK_ONNX_SRC_DIR} fetch --depth 1 --no-tags origin ${QIMSDK_ONNX_SRC_BRANCH}    && \
-    git -C ${QIMSDK_ONNX_SRC_DIR} checkout FETCH_HEAD                                           && \
-    mkdir -p ${QIMSDK_ONNXRUNTIME_SRC_DIR}                                                      && \
-    git -C ${QIMSDK_ONNXRUNTIME_SRC_DIR} init                                                   && \
-    git -C ${QIMSDK_ONNXRUNTIME_SRC_DIR}                                                           \
-            remote add origin https://github.com/microsoft/onnxruntime                          && \
-    git -C ${QIMSDK_ONNXRUNTIME_SRC_DIR} fetch --depth 1 --no-tags origin                          \
-            ${QIMSDK_ONNXRUNTIME_SRC_BRANCH}                                                    && \
-    git -C ${QIMSDK_ONNXRUNTIME_SRC_DIR} checkout FETCH_HEAD                                    && \
-    git -C ${QIMSDK_ONNXRUNTIME_SRC_DIR} submodule update --init --recursive --depth 1
+RUN [ "${QIMSDK_ONNXRUNTIME_COMPILATION}" = "OFF" ]                                           || { \
+        QIMSDK_ONNX_DEPS_FILE=${QIMSDK_ONNXRUNTIME_QNN_SRC_DIR}/cmake/deps.txt                  && \
+        QIMSDK_ONNX_SRC_BRANCH=$(grep "onnx;" ${QIMSDK_ONNX_DEPS_FILE}                             \
+            | rev | cut -d '/' -f 1 | rev | sed -E 's#.*v([0-9.]+)\.zip;.*#rel-\1#')            && \
+        QIMSDK_ONNXRUNTIME_SRC_BRANCH=$(grep "ort_core;" ${QIMSDK_ONNX_DEPS_FILE}                  \
+            | rev | cut -d '/' -f 1 | rev | sed -E 's#.*v([0-9.]+)\.zip;.*#rel-\1#')            && \
+        mkdir -p ${QIMSDK_ONNX_SRC_DIR}                                                         && \
+        git -C ${QIMSDK_ONNX_SRC_DIR} init                                                      && \
+        git -C ${QIMSDK_ONNX_SRC_DIR}                                                              \
+                remote add origin https://github.com/onnx/onnx.git                              && \
+        git -C ${QIMSDK_ONNX_SRC_DIR} fetch --depth 1 --no-tags origin ${QIMSDK_ONNX_SRC_BRANCH} && \
+        git -C ${QIMSDK_ONNX_SRC_DIR} checkout FETCH_HEAD                                       && \
+        mkdir -p ${QIMSDK_ONNXRUNTIME_SRC_DIR}                                                  && \
+        git -C ${QIMSDK_ONNXRUNTIME_SRC_DIR} init                                               && \
+        git -C ${QIMSDK_ONNXRUNTIME_SRC_DIR}                                                       \
+                remote add origin https://github.com/microsoft/onnxruntime                      && \
+        git -C ${QIMSDK_ONNXRUNTIME_SRC_DIR} fetch --depth 1 --no-tags origin                      \
+                ${QIMSDK_ONNXRUNTIME_SRC_BRANCH}                                                && \
+        git -C ${QIMSDK_ONNXRUNTIME_SRC_DIR} checkout FETCH_HEAD                                && \
+        git -C ${QIMSDK_ONNXRUNTIME_SRC_DIR} submodule update --init --recursive --depth 1;        \
+    }
 
 # Clone flatbuffers. Use the exact git tag as specified in tflite dependency
 ENV QIMSDK_FLATBUFFERS_23_5_26_SRC_DIR=${QIMSDK_DOWNLOAD_DIR}/flatbuffers_23.5.26

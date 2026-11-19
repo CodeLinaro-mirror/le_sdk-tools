@@ -508,6 +508,12 @@ function qimsdk-cmake-clean-litert() {
 
 # CMake Build onnx
 function qimsdk-cmake-build-onnx() {
+
+    [[ "${QIMSDK_ONNXRUNTIME_COMPILATION}" != "ON" ]]                                           && {
+        print-yellow "${FUNCNAME} compilation disabled!"
+        return 0
+    }
+
     qimsdk-cmake-build ${QIMSDK_ONNX_SRC_DIR} /usr `
         `-G Ninja `
         `-DCMAKE_SYSTEM_PROCESSOR=arm64 `
@@ -533,6 +539,12 @@ function qimsdk-cmake-clean-onnx() {
 
 # CMake Build onnxruntime
 function qimsdk-cmake-build-onnxruntime() {
+
+    [[ "${QIMSDK_ONNXRUNTIME_COMPILATION}" != "ON" ]]                                           && {
+        print-yellow "${FUNCNAME} compilation disabled!"
+        return 0
+    }
+
     qimsdk-cmake-build ${QIMSDK_ONNXRUNTIME_SRC_DIR}/cmake /usr `
         `-G Ninja `
         `-Donnxruntime_USE_QNN=OFF `
@@ -561,6 +573,12 @@ function qimsdk-cmake-clean-onnxruntime() {
 
 # CMake Build onnxruntime-qnn
 function qimsdk-cmake-build-onnxruntime-qnn() {
+
+    [[ "${QIMSDK_ONNXRUNTIME_COMPILATION}" != "ON" ]]                                           && {
+        print-yellow "${FUNCNAME} compilation disabled!"
+        return 0
+    }
+
     [ -z "${QIMSDK_QNP_VERSION:-}" ]                                                            && {
         print-yellow "WARN: QNP SDK is not installed. ONNX Runtime QNN will be skipped."
 
@@ -634,6 +652,7 @@ function qimsdk-cmake-build-qimsdk-base() {
 function qimsdk-cmake-build-qimsdk() {
     (
         local IS_QNP_ENABLED=$( [ -n "${QIMSDK_QNP_VERSION:-}" ] && echo ON || echo OFF )
+        local IS_ONNX_ENABLED=${QIMSDK_ONNXRUNTIME_COMPILATION}
 
         local ENABLE_GST_PLUGIN_MLQAIRT=$( [ -n "${QIMSDK_QNP_VERSION:-}" ]                     && \
                 [ -d "/usr/include/QAIRT" ] && echo ON || echo OFF )
@@ -695,7 +714,7 @@ function qimsdk-cmake-build-qimsdk() {
                 `-DENABLE_GST_PLUGIN_MLVSEGMENTATION=ON `
                 `-DENABLE_GST_PLUGIN_MLTFLITE=ON `
                 `-DENABLE_GST_PLUGIN_MLLITERT=ON `
-                `-DENABLE_GST_PLUGIN_MLONNX=ON `
+                `-DENABLE_GST_PLUGIN_MLONNX=${IS_ONNX_ENABLED} `
                 `-DENABLE_GST_PLUGIN_MLSNPE=${IS_QNP_ENABLED} `
                 `-DENABLE_GST_PLUGIN_MLQNN=${IS_QNP_ENABLED} `
                 `-DENABLE_GST_PLUGIN_MLQAIRT=${ENABLE_GST_PLUGIN_MLQAIRT} `
