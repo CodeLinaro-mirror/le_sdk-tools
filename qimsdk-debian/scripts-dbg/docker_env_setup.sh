@@ -27,8 +27,9 @@ function qimsdk-expand-tilde() {
 #   $5 - (mandatory) variable to take Gstreamer sources of SP
 #   $6 - (mandatory) variable to take solutions-microservices sources of SP
 #   $7 - (mandatory) variable to take QAIRT SDK version
+#   $8 - (optional) variable to configure onnxruntime compilation
 function qimsdk-docker-parse-json() {
-    local QIMSDK_ARG_COUNT_EXPECTED=7
+    local QIMSDK_ARG_COUNT_EXPECTED=8
     ! qimsdk-arg-count-check $# ${QIMSDK_ARG_COUNT_EXPECTED}                                    && \
         print-red "${FUNCNAME[0]}: expects ${QIMSDK_ARG_COUNT_EXPECTED} arguments, but got $#!" && \
         return -1
@@ -40,6 +41,7 @@ function qimsdk-docker-parse-json() {
     local -n OUT_QIMSDK_GST_SOURCES=${5}
     local -n OUT_MICROSERVICES_SOURCES=${6}
     local -n OUT_QIMSDK_QAIRT_SDK_VERSION=${7}
+    local -n OUT_QIMSDK_ONNXRUNTIME_COMPILATION=${8}
 
     [ ! -f "${PATH_TO_CONFIG_JSON}" ]                                                           && {
         print-red "Path to target configuration json must be provided as first argument !!!"
@@ -107,6 +109,20 @@ function qimsdk-docker-parse-json() {
     }
 
     OUT_QIMSDK_QAIRT_SDK_VERSION=$(echo ${JSON_CONTENT} |  jq '.QAIRT_SDK_version' | tr -d '"')
+
+    OUT_QIMSDK_ONNXRUNTIME_COMPILATION=$(echo ${JSON_CONTENT} |
+            jq '.onnxruntime_compilation' | tr -d '"')
+
+    [[ -z "${OUT_QIMSDK_ONNXRUNTIME_COMPILATION}"                                               || \
+            "${OUT_QIMSDK_ONNXRUNTIME_COMPILATION}" == "null" ]]                                && {
+        OUT_QIMSDK_ONNXRUNTIME_COMPILATION="OFF"
+    }
+
+    [ "${OUT_QIMSDK_ONNXRUNTIME_COMPILATION}" == "ON" ]                                         || \
+            [ "${OUT_QIMSDK_ONNXRUNTIME_COMPILATION}" == "OFF" ]                                || {
+        print-red "Supported values for QIMSDK_ONNXRUNTIME_COMPILATION: "ON" or "OFF"!!!"
+        return -1
+    }
 
     return 0
 }
@@ -530,8 +546,9 @@ function qimsdk-get-max-build-jobs() {
 #   $5 - (mandatory) docker image path
 #   $6 - (mandatory) device ID
 #   $7 - (mandatory) QAIRT SDK version
+#   $8 - (mandatory) onnxruntime compilation arg (ON/OFF)
 function qimsdk-docker-build-initialize() {
-    local QIMSDK_ARG_COUNT_EXPECTED=7
+    local QIMSDK_ARG_COUNT_EXPECTED=8
     ! qimsdk-arg-count-check $# ${QIMSDK_ARG_COUNT_EXPECTED}                                    && \
         print-red "${FUNCNAME[0]}: expects ${QIMSDK_ARG_COUNT_EXPECTED} arguments, but got $#!" && \
         return -1
@@ -544,6 +561,7 @@ function qimsdk-docker-build-initialize() {
     local -n DOCKER_IMAGE_PATH_PTR=${5}
     local -n QIMSDK_DEVICE_ID_PTR=${6}
     local -n QIMSDK_QAIRT_SDK_VERSION_PTR=${7}
+    local -n QIMSDK_ONNXRUNTIME_COMPILATION_PTR=${8}
 
     local QIMSDK_CAMERA_SERVICE_SOURCES
     local QIMSDK_GST_SOURCES
@@ -555,7 +573,8 @@ function qimsdk-docker-build-initialize() {
             QIMSDK_CAMERA_SERVICE_SOURCES                                                          \
             QIMSDK_GST_SOURCES                                                                     \
             QIMSDK_MICROSERVICES_SOURCES                                                           \
-            QIMSDK_QAIRT_SDK_VERSION_PTR                                                        || {
+            QIMSDK_QAIRT_SDK_VERSION_PTR                                                           \
+            QIMSDK_ONNXRUNTIME_COMPILATION_PTR                                                  || {
         print-red "FAILED: qimsdk-docker-parse-json !!!"
         return -1
     }
@@ -712,16 +731,18 @@ function qimsdk-docker-build-qimsdk-debian-deploy-py-image() {
 # Qimsdk build qimsdk-debian docker image
 #   $1 - (mandatory) image name
 #   $2 - (mandatory) QAIRT SDK VERSION
-#   $3 - (mandatory) path to target config json
+#   $3 - (mandatory) onnxruntime compilation (ON/OFF)
+#   $4 - (mandatory) path to target config json
 function qimsdk-docker-build-qimsdk-debian-image() {
-    local QIMSDK_ARG_COUNT_EXPECTED=3
+    local QIMSDK_ARG_COUNT_EXPECTED=4
     ! qimsdk-arg-count-check $# ${QIMSDK_ARG_COUNT_EXPECTED}                                    && \
         print-red "${FUNCNAME[0]}: expects ${QIMSDK_ARG_COUNT_EXPECTED} arguments, but got $#!" && \
         return -1
 
     local IMAGE_NAME=${1}
     local QIMSDK_QAIRT_SDK_VERSION=${2}
-    local PATH_TO_CONFIG_JSON=${3}
+    local QIMSDK_ONNXRUNTIME_COMPILATION=${3}
+    local PATH_TO_CONFIG_JSON=${4}
     local QIMSDK_CAMERA_SERVICE_TAG
     local QIMSDK_GST_PLUGINS_TAG
     local QIMSDK_SOLUTIONS_MICROSERVICES_TAG
@@ -768,6 +789,7 @@ function qimsdk-docker-build-qimsdk-debian-image() {
 
         DOCKER_BUILDKIT=1 docker build                                                             \
                 --build-arg QIMSDK_ARG_QNP_VERSION=${QIMSDK_QAIRT_SDK_VERSION}                     \
+                --build-arg QIMSDK_ARG_ONNXRUNTIME_COMPILATION=${QIMSDK_ONNXRUNTIME_COMPILATION}   \
                 --build-arg QIMSDK_ARG_CAMERA_SERVICE_TAG=${QIMSDK_CAMERA_SERVICE_TAG}             \
                 --build-arg QIMSDK_ARG_GST_PLUGINS_TAG=${QIMSDK_GST_PLUGINS_TAG}                   \
                 --build-arg QIMSDK_ARG_SOLUTIONS_MICROSERVICES_TAG=${QIMSDK_SOLUTIONS_MICROSERVICES_TAG} \
@@ -876,6 +898,7 @@ function qimsdk-dbg-docker-build-image() {
     local DOCKER_IMAGE_PATH
     local QIMSDK_DEVICE_ID
     local QIMSDK_QAIRT_SDK_VERSION
+    local QIMSDK_ONNXRUNTIME_COMPILATION
     local QIMSDK_MAX_BUILD_JOBS
 
     local QIMSDK_TMP_FOLDER="${QIMSDK_DOCKER_DIR}/tmp"
@@ -887,7 +910,8 @@ function qimsdk-dbg-docker-build-image() {
             QIMSDK_TMP_FOLDER                                                                      \
             DOCKER_IMAGE_PATH                                                                      \
             QIMSDK_DEVICE_ID                                                                       \
-            QIMSDK_QAIRT_SDK_VERSION                                                            || {
+            QIMSDK_QAIRT_SDK_VERSION                                                               \
+            QIMSDK_ONNXRUNTIME_COMPILATION                                                      || {
         print-red "FAILED: qimsdk-docker-build-initialize !!!"
         rm -rf ${QIMSDK_TMP_FOLDER}
         return -1
@@ -908,7 +932,7 @@ function qimsdk-dbg-docker-build-image() {
     }
 
     qimsdk-docker-build-qimsdk-debian-image ${QIMSDK_IMAGE_NAME} ${QIMSDK_QAIRT_SDK_VERSION}       \
-            ${PATH_TO_CONFIG_JSON}                                                              || {
+            ${QIMSDK_ONNXRUNTIME_COMPILATION} ${PATH_TO_CONFIG_JSON}                            || {
         print-red "FAILED: qimsdk-docker-build-qimsdk-debian-image !!!"
         rm -rf ${QIMSDK_TMP_FOLDER}
         return -1
