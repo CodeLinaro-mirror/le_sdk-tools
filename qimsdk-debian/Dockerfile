@@ -1,29 +1,8 @@
 # QIMSDK Development Image
 FROM debian:trixie-slim AS qimsdk_build
 
-# Add deb-src for everything
-RUN sed -Ei 's/^Types: deb$/Types: deb deb-src/'  /etc/apt/sources.list.d/debian.sources
-
 # Add arm64 to dpkg
 RUN dpkg --add-architecture arm64
-
-# Enable Backports repo, grab mesa from there
-RUN {                                                                                              \
-        echo 'Types: deb deb-src';                                                                 \
-        echo 'URIs: http://deb.debian.org/debian';                                                 \
-        echo 'Suites: trixie-backports';                                                           \
-        echo 'Components: main';                                                                   \
-        echo 'Enabled: yes';                                                                       \
-        echo 'Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg';                          \
-    } > /etc/apt/sources.list.d/trixie-backports.sources                                        && \
-    {                                                                                              \
-        echo '# for binary packages built from these source packages, score the version from';     \
-        echo '# Debian backports higher as to get hardware enabled or better hardware support';    \
-        echo '';                                                                                   \
-        echo 'Package: src:mesa:any';                                                              \
-        echo 'Pin: release n=trixie-backports';                                                    \
-        echo 'Pin-Priority: 900';                                                                  \
-    } > /etc/apt/preferences.d/debian-backports.pref
 
 # Install wget, gpg, curl and ca-certificates and download qli signing-keys.asc
 RUN DEBIAN_FRONTEND=noninteractive apt-get update                                               && \
@@ -36,7 +15,7 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update                               
     apt-get clean                                                                               && \
     rm -rf /var/lib/apt/lists* /var/tmp/*
 
-# Add the QLI Debian archive configuration for build-stage package installation.
+# Add the QLI Debian archive/Debian backports configuration for build-stage package installation.
 COPY apt/ /etc/apt/
 
 # Packages installed for the native arch, needed to establish the debian/rules build system:
@@ -577,23 +556,10 @@ ENV QIMSDK_BASE_DIR=/mnt/work
 ENV QIMSDK_INSTALL_DIR=${QIMSDK_BASE_DIR}/deploy
 ENV QIMSDK_DEB_DIR=${QIMSDK_BASE_DIR}/downloads/debs
 
-# Enable Backports repo, grab mesa from there
-RUN {                                                                                              \
-        echo 'Types: deb deb-src';                                                                 \
-        echo 'URIs: http://deb.debian.org/debian';                                                 \
-        echo 'Suites: trixie-backports';                                                           \
-        echo 'Components: main';                                                                   \
-        echo 'Enabled: yes';                                                                       \
-        echo 'Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg';                          \
-    } > /etc/apt/sources.list.d/trixie-backports.sources                                        && \
-    {                                                                                              \
-        echo '# for binary packages built from these source packages, score the version from';     \
-        echo '# Debian backports higher as to get hardware enabled or better hardware support';    \
-        echo '';                                                                                   \
-        echo 'Package: src:mesa:any';                                                              \
-        echo 'Pin: release n=trixie-backports';                                                    \
-        echo 'Pin-Priority: 900';                                                                  \
-    } > /etc/apt/preferences.d/debian-backports.pref
+# Add the QLI Debian archive/Debian backports configuration for deploy-stage package installation.
+COPY apt/ /etc/apt/
+COPY --from=qimsdk_build /etc/apt/keyrings/qli-archive-keyring.asc                                 \
+            /etc/apt/keyrings/qli-archive-keyring.asc
 
 # Copy deb packages to device image
 COPY --from=qimsdk_build /mnt/work/downloads/debs ${QIMSDK_DEB_DIR}
@@ -640,23 +606,17 @@ RUN apt-get update                                                              
     rm -rf /var/lib/apt/lists* /var/tmp/*                                                       && \
     rm -rf ${QIMSDK_DEB_DIR}
 
-# Add the QLI Debian archive configuration for deploy-stage package installation.
-COPY apt/ /etc/apt/
-
-# Reuse the QLI archive signing key fetched in the build stage and install QLI archive runtime
-#   packages.
-# Smartvenc:                    libqimsdk-smartvenc1
-# FastCV:                       libfastcvopt1, qcom-fastcv-binaries
-# FastRPC:                      libfastrpc1
-# Adreno packages per API:      adreno-common adreno-egl1 adreno-gles1
+# Install runtime packages from QLI archive:
+#  Smartvenc:                    libqimsdk-smartvenc1
+#  FastCV:                       libfastcvopt1, qcom-fastcv-binaries
+#  FastRPC:                      libfastrpc1
+#  Adreno packages per API:      adreno-common adreno-egl1 adreno-gles1
 #                                 adreno-gles2 adreno-vulkan-icd adreno-opencl-icd
-# Adreno depends on：           libgbm-msm1
+#  Adreno depends on：           libgbm-msm1
 # NOTE: libfastrpc1 is already pulled in as a dependency of libfastcvopt1, but QNN/SNPE need it
 #   on their own, so it is listed explicitly instead of relying on FastCV to bring it in.
 #   The QAIRT HTP/DSP stubs record the unversioned 'libcdsprpc.so' as NEEDED, which only
 #   libfastrpc-dev ships; a symlink is created instead to keep the dev package out of the image.
-COPY --from=qimsdk_build /etc/apt/keyrings/qli-archive-keyring.asc                                 \
-            /etc/apt/keyrings/qli-archive-keyring.asc
 RUN DEBIAN_FRONTEND=noninteractive apt-get update                                               && \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends                      \
             libqimsdk-smartvenc1 libfastcvopt1 qcom-fastcv-binaries libfastrpc1                    \
