@@ -406,17 +406,17 @@ function qimsdk-cmake-clean-abseil-cpp() {
 }
 
 # CMake Build flatbuffers
-function qimsdk-cmake-build-flatbuffers-v23-5-26() {
-    qimsdk-cmake-build ${QIMSDK_FLATBUFFERS_23_5_26_SRC_DIR} `
-            `${QIMSDK_FLATBUFFERS_23_5_26_INSTALL_DIR} `
+function qimsdk-cmake-build-flatbuffers() {
+    qimsdk-cmake-build ${QIMSDK_FLATBUFFERS_SRC_DIR} `
+            `${QIMSDK_FLATBUFFERS_INSTALL_DIR} `
             `-DFLATBUFFERS_BUILD_TESTS=OFF `
             `-DFLATBUFFERS_BUILD_SHAREDLIB=OFF                                                  && \
         print-green "${FUNCNAME} completed successfully!"
 }
 
 # CMake Clean flatbuffers
-function qimsdk-cmake-clean-flatbuffers-v23-5-26() {
-    rm -rf ${QIMSDK_BUILD_DIR}/flatbuffersflatbuffers_23.4.26                                   && \
+function qimsdk-cmake-clean-flatbuffers() {
+    rm -rf ${QIMSDK_BUILD_DIR}/flatbuffers                                                      && \
             print-green "${FUNCNAME} completed successfully!"
 }
 
@@ -425,6 +425,7 @@ function qimsdk-cmake-build-tflite() {
     (
         qimsdk-cmake-build ${QIMSDK_DOWNLOAD_DIR}/tensorflow/tensorflow/lite/c /usr `
                 `-DCMAKE_PROJECT_TOP_LEVEL_INCLUDES="${QIMSDK_DOWNLOAD_DIR}/cmake/force-system-protobuf.cmake" `
+                `-DTENSORFLOW_SOURCE_DIR=${QIMSDK_DOWNLOAD_DIR}/tensorflow `
                 `-DCMAKE_POLICY_DEFAULT_CMP0135=OLD `
                 `-DCMAKE_POLICY_DEFAULT_CMP0169=OLD `
                 `-DCMAKE_POLICY_DEFAULT_CMP0077=OLD `
@@ -436,6 +437,7 @@ function qimsdk-cmake-build-tflite() {
                 `-DCPUINFO_SUPPORTED_PLATFORM=ON `
                 `-DCMAKE_SYSTEM_PROCESSOR=arm64 `
                 `-DProtobuf_PROTOC_EXECUTABLE=/usr/bin/protoc `
+                `-DTFLITE_HOST_TOOLS_DIR=${QIMSDK_FLATBUFFERS_INSTALL_DIR}/bin `
                 `-DTF_MAJOR_VERSION=${QIMSDK_TF_LITE_MAJOR} `
                 `-DTF_MINOR_VERSION=${QIMSDK_TF_LITE_MINOR} `
                 `-DTF_PATCH_VERSION=${QIMSDK_TF_LITE_PATCH} `
@@ -852,7 +854,7 @@ function qimsdk-incremental-build() {
             qimsdk-cmake-build-camera-metadata                                                  && \
             qimsdk-cmake-build-camera-service                                                   && \
             qimsdk-cmake-build-abseil-cpp                                                       && \
-            qimsdk-cmake-build-flatbuffers-v23-5-26                                             && \
+            qimsdk-cmake-build-flatbuffers                                                      && \
             qimsdk-cmake-build-tflite                                                           && \
             qimsdk-cmake-build-litert                                                           && \
             qimsdk-cmake-build-onnx                                                             && \

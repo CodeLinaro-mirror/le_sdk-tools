@@ -150,7 +150,6 @@ docker build \
   --build-arg QIMSDK_ARG_GST_QTI_OSS_PATCHES_TAG=<gst-qti-oss-patches-tag> \
   --build-arg QIMSDK_ARG_META_AI_TAG=<optional-meta-ai-branch-tag-or-commit> \
   --build-arg QIMSDK_ARG_META_QCOM_TAG=<optional-meta-qcom-branch-tag-or-commit> \
-  --build-arg QIMSDK_ARG_META_QCOM_DISTRO_TAG=<optional-meta-qcom-distro-branch-tag-or-commit> \
   --build-arg QIMSDK_ARG_MAX_JOBS=<optional_max_cpu_threads> \
   --target qimsdk_deploy_arm64 \
   -t <desired-image-name> .
@@ -186,7 +185,6 @@ docker build \
 - QIMSDK_ARG_GST_QTI_OSS_PATCHES_TAG: Should point to the desired commit ID or tag for the repo containing gst QTI open source patches.
 - QIMSDK_ARG_META_AI_TAG: Optional: Branch, tag or full commit ID of the meta-ai repository. Default: main.
 - QIMSDK_ARG_META_QCOM_TAG: Optional: Branch, tag or full commit ID of the meta-qcom repository. Default: master (meta-qcom has no main branch).
-- QIMSDK_ARG_META_QCOM_DISTRO_TAG: Optional: Branch, tag or full commit ID of the meta-qcom-distro repository. Default: main.
 - QIMSDK_ARG_MAX_JOBS: Optional: Should specify the maximum number of CPU threads to be used for building, if desired. Valid values: 1 - $(nproc).
 
 This ensures all components are pinned to reproducible versions during the image build.

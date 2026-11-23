@@ -217,20 +217,10 @@ ENV QIMSDK_ONNXRUNTIME_COMPILATION=${QIMSDK_ARG_ONNXRUNTIME_COMPILATION}
 
 # Clone the yocto meta layers. The versions of tflite, litert and onnxruntime-qnn are taken from
 #  their recipes in these layers, so qimsdk always follows the platform yocto.
-ARG QIMSDK_ARG_META_QCOM_DISTRO_TAG
-ENV QIMSDK_META_QCOM_DISTRO_DIR=${QIMSDK_DOWNLOAD_DIR}/meta-qcom-distro
-ENV QIMSDK_TFLITE_PATCHES_DIR=${QIMSDK_META_QCOM_DISTRO_DIR}/recipes-ml/tflite/files/tflite
-RUN mkdir -p ${QIMSDK_META_QCOM_DISTRO_DIR}                                                     && \
-    git -C ${QIMSDK_META_QCOM_DISTRO_DIR} init                                                  && \
-    git -C ${QIMSDK_META_QCOM_DISTRO_DIR}                                                          \
-            remote add origin https://github.com/qualcomm-linux/meta-qcom-distro.git            && \
-    git -C ${QIMSDK_META_QCOM_DISTRO_DIR} fetch --depth 1 origin                                   \
-            "${QIMSDK_ARG_META_QCOM_DISTRO_TAG:-main}"                                          && \
-    git -C ${QIMSDK_META_QCOM_DISTRO_DIR} checkout FETCH_HEAD
-
 ARG QIMSDK_ARG_META_AI_TAG
 ENV QIMSDK_META_AI_DIR=${QIMSDK_DOWNLOAD_DIR}/meta-ai
 ENV QIMSDK_LITERT_PATCHES_DIR=${QIMSDK_META_AI_DIR}/recipes-ml/litert/files
+ENV QIMSDK_TFLITE_PATCHES_DIR=${QIMSDK_META_AI_DIR}/recipes-ml/tflite/files/tflite
 RUN mkdir -p ${QIMSDK_META_AI_DIR}                                                              && \
     git -C ${QIMSDK_META_AI_DIR} init                                                           && \
     git -C ${QIMSDK_META_AI_DIR}                                                                   \
@@ -257,17 +247,14 @@ RUN [ "${QIMSDK_ONNXRUNTIME_COMPILATION}" = "OFF" ]                             
 ENV QIMSDK_SCRIPTS=${QIMSDK_BASE_DIR}/scripts/
 COPY scripts/setup.sh ${QIMSDK_SCRIPTS}/setup.sh
 
-# Clone Tensorflow Lite at the version of the tensorflow-lite recipe and apply its patches
+# Clone Tensorflow Lite at the highest version of the tensorflow-lite recipes in meta-ai and apply
+#  its patches
 ENV QIMSDK_TF_SRC_DIR=${QIMSDK_DOWNLOAD_DIR}/tensorflow
 RUN QIMSDK_TF_LITE_VERSION=$(bash ${QIMSDK_SCRIPTS}/setup.sh qimsdk-get-recipe-version             \
-            tensorflow-lite ${QIMSDK_META_QCOM_DISTRO_DIR})                                     && \
+            tensorflow-lite ${QIMSDK_META_AI_DIR})                                              && \
     QIMSDK_TF_LITE_MAJOR=$(echo ${QIMSDK_TF_LITE_VERSION} | cut -d . -f 1)                      && \
     QIMSDK_TF_LITE_MINOR=$(echo ${QIMSDK_TF_LITE_VERSION} | cut -d . -f 2)                      && \
     QIMSDK_TF_LITE_PATCH=$(echo ${QIMSDK_TF_LITE_VERSION} | cut -d . -f 3)                      && \
-    [ -d ${QIMSDK_TFLITE_PATCHES_DIR}/${QIMSDK_TF_LITE_MAJOR}.${QIMSDK_TF_LITE_MINOR} ]       || { \
-        echo "No tflite patches for ${QIMSDK_TF_LITE_VERSION} in ${QIMSDK_TFLITE_PATCHES_DIR}";    \
-        exit 1;                                                                                    \
-    }                                                                                           && \
     echo "Using tensorflow-lite ${QIMSDK_TF_LITE_VERSION}"                                      && \
     echo "export QIMSDK_TF_LITE_MAJOR=${QIMSDK_TF_LITE_MAJOR}" >> /root/.bashrc                 && \
     echo "export QIMSDK_TF_LITE_MINOR=${QIMSDK_TF_LITE_MINOR}" >> /root/.bashrc                 && \
@@ -280,10 +267,7 @@ RUN QIMSDK_TF_LITE_VERSION=$(bash ${QIMSDK_SCRIPTS}/setup.sh qimsdk-get-recipe-v
             remote add origin https://github.com/tensorflow/tensorflow.git                      && \
     git -C ${QIMSDK_TF_SRC_DIR} fetch --depth 1 origin v${QIMSDK_TF_LITE_VERSION}               && \
     git -C ${QIMSDK_TF_SRC_DIR} checkout FETCH_HEAD                                             && \
-    git -C ${QIMSDK_TF_SRC_DIR}                                                                    \
-            am ${QIMSDK_TFLITE_PATCHES_DIR}/0*                                                  && \
-    git -C ${QIMSDK_TF_SRC_DIR}                                                                    \
-            am ${QIMSDK_TFLITE_PATCHES_DIR}/${QIMSDK_TF_LITE_MAJOR}.${QIMSDK_TF_LITE_MINOR}/0*
+    git -C ${QIMSDK_TF_SRC_DIR} am ${QIMSDK_TFLITE_PATCHES_DIR}/0*.patch
 
 # Clone LiteRT at the version of the litert recipe and apply its patches
 ENV QIMSDK_LITERT_SRC_DIR=${QIMSDK_DOWNLOAD_DIR}/litert
@@ -350,17 +334,17 @@ RUN [ "${QIMSDK_ONNXRUNTIME_COMPILATION}" = "OFF" ]                             
     }
 
 # Clone flatbuffers. Use the exact git tag as specified in tflite dependency
-ENV QIMSDK_FLATBUFFERS_23_5_26_SRC_DIR=${QIMSDK_DOWNLOAD_DIR}/flatbuffers_23.5.26
-ENV QIMSDK_FLATBUFFERS_23_5_26_INSTALL_DIR=${QIMSDK_HOST_TOOLS_DIR}/flatbuffers_23.5.26/usr
-RUN QIMSDK_FLATBUFFERS_23_5_26_TAG=$(cat ${QIMSDK_TF_SRC_DIR}/tensorflow/lite/tools/cmake/modules/flatbuffers.cmake | \
-            grep GIT_TAG | rev | cut -d ' ' -f 1 | rev)                                         && \
-    mkdir -p ${QIMSDK_FLATBUFFERS_23_5_26_SRC_DIR}                                              && \
-    git -C ${QIMSDK_FLATBUFFERS_23_5_26_SRC_DIR} init                                           && \
-    git -C ${QIMSDK_FLATBUFFERS_23_5_26_SRC_DIR}                                                   \
+ENV QIMSDK_FLATBUFFERS_SRC_DIR=${QIMSDK_DOWNLOAD_DIR}/flatbuffers
+ENV QIMSDK_FLATBUFFERS_INSTALL_DIR=${QIMSDK_HOST_TOOLS_DIR}/flatbuffers/usr
+RUN QIMSDK_FLATBUFFERS_TAG=$(cat ${QIMSDK_TF_SRC_DIR}/tensorflow/lite/tools/cmake/modules/flatbuffers.cmake | \
+            grep -E '^ *GIT_TAG ' | rev | cut -d ' ' -f 1 | rev)                                && \
+    mkdir -p ${QIMSDK_FLATBUFFERS_SRC_DIR}                                                      && \
+    git -C ${QIMSDK_FLATBUFFERS_SRC_DIR} init                                                   && \
+    git -C ${QIMSDK_FLATBUFFERS_SRC_DIR}                                                           \
             remote add origin https://github.com/google/flatbuffers.git                         && \
-    git -C ${QIMSDK_FLATBUFFERS_23_5_26_SRC_DIR}                                                   \
-            fetch --depth 1 origin ${QIMSDK_FLATBUFFERS_23_5_26_TAG}                            && \
-    git -C ${QIMSDK_FLATBUFFERS_23_5_26_SRC_DIR} checkout FETCH_HEAD
+    git -C ${QIMSDK_FLATBUFFERS_SRC_DIR}                                                           \
+            fetch --depth 1 origin ${QIMSDK_FLATBUFFERS_TAG}                                    && \
+    git -C ${QIMSDK_FLATBUFFERS_SRC_DIR} checkout FETCH_HEAD
 
 # Clone abseil-cpp. Use the git tag compatible with tflite 2.16, tflite 2.20 and lite rt 2.1.2
 ENV QIMSDK_ABSEIL_CPP_DIR=${QIMSDK_DOWNLOAD_DIR}/abseil-cpp
