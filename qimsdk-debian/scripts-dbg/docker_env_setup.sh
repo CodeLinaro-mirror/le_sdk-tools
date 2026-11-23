@@ -208,9 +208,8 @@ function qimsdk-get-docker-image-path() {
 #   $5 - (mandatory) give gst qti oss patches commit ID or tag as argument
 #   $6 - (mandatory) give meta-ai branch, tag or commit ID as argument
 #   $7 - (mandatory) give meta-qcom branch, tag or commit ID as argument
-#   $8 - (mandatory) give meta-qcom-distro branch, tag or commit ID as argument
 function qimsdk-get-components-tag() {
-    local QIMSDK_ARG_COUNT_EXPECTED=8
+    local QIMSDK_ARG_COUNT_EXPECTED=7
     ! qimsdk-arg-count-check $# ${QIMSDK_ARG_COUNT_EXPECTED}                                    && \
         print-red "${FUNCNAME[0]}: expects ${QIMSDK_ARG_COUNT_EXPECTED} arguments, but got $#!" && \
         return -1
@@ -222,7 +221,6 @@ function qimsdk-get-components-tag() {
     local -n OUT_QIMSDK_GST_QTI_OSS_PATCHES_TAG=${5}
     local -n OUT_QIMSDK_META_AI_TAG=${6}
     local -n OUT_QIMSDK_META_QCOM_TAG=${7}
-    local -n OUT_QIMSDK_META_QCOM_DISTRO_TAG=${8}
 
     [ ! -f "${PATH_TO_CONFIG_JSON}" ] && {
         print-red "Path to target configuration json must be provided as first argument !!!"
@@ -255,10 +253,6 @@ function qimsdk-get-components-tag() {
 
     OUT_QIMSDK_META_QCOM_TAG=$(
         jq -er '.meta_qcom_git_tag // ""' <<< "${JSON_CONTENT}" 2>/dev/null || echo ""
-    )
-
-    OUT_QIMSDK_META_QCOM_DISTRO_TAG=$(
-        jq -er '.meta_qcom_distro_git_tag // ""' <<< "${JSON_CONTENT}" 2>/dev/null || echo ""
     )
 
     return 0
@@ -749,7 +743,6 @@ function qimsdk-docker-build-qimsdk-debian-image() {
     local QIMSDK_GST_QTI_OSS_PATCHES_TAG
     local QIMSDK_META_AI_TAG
     local QIMSDK_META_QCOM_TAG
-    local QIMSDK_META_QCOM_DISTRO_TAG
     local QIMSDK_MAX_BUILD_JOBS
 
     local PATH_TO_QIMSDK_DEBIAN_DOCKERFILE=${QIMSDK_DOCKER_DIR}
@@ -771,8 +764,7 @@ function qimsdk-docker-build-qimsdk-debian-image() {
 
     qimsdk-get-components-tag ${PATH_TO_CONFIG_JSON} QIMSDK_CAMERA_SERVICE_TAG                     \
             QIMSDK_GST_PLUGINS_TAG QIMSDK_SOLUTIONS_MICROSERVICES_TAG                              \
-            QIMSDK_GST_QTI_OSS_PATCHES_TAG QIMSDK_META_AI_TAG QIMSDK_META_QCOM_TAG                 \
-            QIMSDK_META_QCOM_DISTRO_TAG                                                         || {
+            QIMSDK_GST_QTI_OSS_PATCHES_TAG QIMSDK_META_AI_TAG QIMSDK_META_QCOM_TAG              || {
         print-red "FAILED: qimsdk-get-components-tag !!!"
         return -1
     }
@@ -796,7 +788,6 @@ function qimsdk-docker-build-qimsdk-debian-image() {
                 --build-arg QIMSDK_ARG_GST_QTI_OSS_PATCHES_TAG=${QIMSDK_GST_QTI_OSS_PATCHES_TAG}   \
                 --build-arg QIMSDK_ARG_META_AI_TAG=${QIMSDK_META_AI_TAG}                           \
                 --build-arg QIMSDK_ARG_META_QCOM_TAG=${QIMSDK_META_QCOM_TAG}                       \
-                --build-arg QIMSDK_ARG_META_QCOM_DISTRO_TAG=${QIMSDK_META_QCOM_DISTRO_TAG}         \
                 --build-arg QIMSDK_ARG_MAX_JOBS=${QIMSDK_MAX_BUILD_JOBS}                           \
                 --progress=plain --target qimsdk_build                                             \
                 ${PATH_TO_QIMSDK_DEBIAN_DOCKERFILE} -t ${IMAGE_NAME}-debian                        \
