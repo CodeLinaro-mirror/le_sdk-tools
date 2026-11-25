@@ -516,6 +516,12 @@ function qimsdk-cmake-clean-le-services() {
 
 # CMake Build onnx
 function qimsdk-cmake-build-onnx() {
+
+    [[ "${QIMSDK_ONNXRUNTIME_COMPILATION}" != "ON" ]]                                           && {
+        print-yellow "${FUNCNAME} compilation disabled!"
+        return 0
+    }
+
     (
         qimsdk-cmake-build ${QIMSDK_ONNX_SRC_DIR} /usr `
             `-G Ninja `
@@ -540,6 +546,12 @@ function qimsdk-cmake-clean-onnx() {
 
 # CMake Build onnxruntime
 function qimsdk-cmake-build-onnxruntime() {
+
+    [[ "${QIMSDK_ONNXRUNTIME_COMPILATION}" != "ON" ]]                                           && {
+        print-yellow "${FUNCNAME} compilation disabled!"
+        return 0
+    }
+
     (
         # Check whether QNP SDK is installed, and set ONNX Runtime build tags according to condition
         local QIMSDK_QNN_TAGS=
@@ -604,6 +616,7 @@ function qimsdk-incremental-build-qti() {
     )
 
     local RECIPE_PARSED_FLAGS="${RECIPE_PARSED_FLAGS_ARRAY[@]}"
+    local IS_ONNX_ENABLED=${QIMSDK_ONNXRUNTIME_COMPILATION}
 
     # Build the plugins base in a separate directory to ensure usage of the installed headers
     #   located in /usr/include during the plugin build process.
@@ -644,7 +657,7 @@ function qimsdk-incremental-build-qti() {
             -DENABLE_GST_PLUGIN_MLVSEGMENTATION=ON                                                 \
             -DENABLE_GST_PLUGIN_MLTOOLS=ON                                                         \
             -DENABLE_GST_PLUGIN_MLTFLITE=ON                                                        \
-            -DENABLE_GST_PLUGIN_MLONNX=ON                                                          \
+            -DENABLE_GST_PLUGIN_MLONNX=${IS_ONNX_ENABLED}                                          \
             -DENABLE_GST_PLUGIN_MLSNPE=ON                                                          \
             -DENABLE_GST_PLUGIN_MLQNN=ON                                                           \
             -DENABLE_GST_PLUGIN_MLMETAPARSER=ON                                                    \

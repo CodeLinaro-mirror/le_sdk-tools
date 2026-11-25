@@ -400,17 +400,23 @@ RUN git clone https://github.com/RidgeRun/gstd-1.x.git ${QIMSDK_GSTD_SRC_DIR}   
     cd ${QIMSDK_GSTD_SRC_DIR}                                                                   && \
     git checkout a011affa67f240cbc7aaff5b00fdfd6124bdaece
 
+# Argument to enable onnxruntime workflows in build, onnx needs to be disabled by default for now
+ARG QIMSDK_ARG_ONNXRUNTIME_COMPILATION="OFF"
+ENV QIMSDK_ONNXRUNTIME_COMPILATION=${QIMSDK_ARG_ONNXRUNTIME_COMPILATION}
+
 # Clone onnx.
 ENV QIMSDK_ONNX_SRC_DIR=${QIMSDK_DOWNLOAD_DIR}/onnx
 ENV QIMSDK_ONNX_SRC_VERSION=v1.20.1
-RUN git clone --progress https://github.com/onnx/onnx --recurse-submodules                         \
-    --single-branch --branch ${QIMSDK_ONNX_SRC_VERSION} ${QIMSDK_ONNX_SRC_DIR}
+RUN [ "${QIMSDK_ONNXRUNTIME_COMPILATION}" = "OFF" ]                                             || \
+    git clone --progress https://github.com/onnx/onnx --recurse-submodules                         \
+            --single-branch --branch ${QIMSDK_ONNX_SRC_VERSION} ${QIMSDK_ONNX_SRC_DIR}
 
 # Clone onnxruntime.
 ENV QIMSDK_ONNXRUNTIME_SRC_DIR=${QIMSDK_DOWNLOAD_DIR}/onnxruntime
 ENV QIMSDK_ONNXRUNTIME_SRC_VERSION=v1.24.1
-RUN git clone --progress https://github.com/microsoft/onnxruntime --recurse-submodules             \
-    --single-branch --branch ${QIMSDK_ONNXRUNTIME_SRC_VERSION} ${QIMSDK_ONNXRUNTIME_SRC_DIR}
+RUN [ "${QIMSDK_ONNXRUNTIME_COMPILATION}" = "OFF" ]                                             || \
+    git clone --progress https://github.com/microsoft/onnxruntime --recurse-submodules             \
+            --single-branch --branch ${QIMSDK_ONNXRUNTIME_SRC_VERSION} ${QIMSDK_ONNXRUNTIME_SRC_DIR}
 
 # Add bash aliases file
 COPY .bash_aliases /root/.bash_aliases

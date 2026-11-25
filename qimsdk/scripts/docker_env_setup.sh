@@ -15,6 +15,7 @@
 #   $9  - (mandatory) variable to take path to qimsdk needed pkgconfig files
 #   $10 - (mandatory) variable to take supported targets
 #   $11 - (mandatory) variable to take QAIRT SDK version
+#   $12 - (mandatory) variable to configure onnxruntime compilation
 function qimsdk-docker-parse-json() {
     local PATH_TO_CONFIG_JSON=${1}
     local -n OUT_QIMSDK_CONTAINER_NAME=${2}
@@ -27,6 +28,7 @@ function qimsdk-docker-parse-json() {
     local -n OUT_QIMSDK_PATH_TO_PKGCONFIG_DIR=${9}
     local -n OUT_QIMSDK_SUPPORTED_TARGETS=${10}
     local -n OUT_QIMSDK_QAIRT_SDK_VERSION=${11}
+    local -n OUT_QIMSDK_ONNXRUNTIME_COMPILATION=${12}
 
     [ ! -f "${PATH_TO_CONFIG_JSON}" ] && {
         print-red "Path to target configuration json must be provided as first argument !!!"
@@ -152,6 +154,20 @@ function qimsdk-docker-parse-json() {
         return -1
     }
 
+    OUT_QIMSDK_ONNXRUNTIME_COMPILATION=$(echo ${JSON_CONTENT} |
+            jq '.onnxruntime_compilation' | tr -d '"')
+
+    [[ -z "${OUT_QIMSDK_ONNXRUNTIME_COMPILATION}"                                               || \
+            "${OUT_QIMSDK_ONNXRUNTIME_COMPILATION}" == "null" ]]                                && {
+        OUT_QIMSDK_ONNXRUNTIME_COMPILATION="OFF"
+    }
+
+    [ "${OUT_QIMSDK_ONNXRUNTIME_COMPILATION}" == "ON" ]                                         || \
+            [ "${OUT_QIMSDK_ONNXRUNTIME_COMPILATION}" == "OFF" ]                                || {
+        print-red "Supported values for QIMSDK_ONNXRUNTIME_COMPILATION: "ON" or "OFF"!!!"
+        return -1
+    }
+
     return 0
 }
 
@@ -165,6 +181,7 @@ function qimsdk-docker-parse-json() {
 #   $7 - (mandatory) device ID
 #   $8 - (mandatory) supported targets
 #   $9 - (mandatory) QAIRT SDK version
+#   $10 - (mandatory) onnxruntime compilation arg (ON/OFF)
 function qimsdk-docker-build-initialize() {
     local PATH_TO_CONFIG_JSON=${1}
 
@@ -176,6 +193,7 @@ function qimsdk-docker-build-initialize() {
     local -n QIMSDK_DEVICE_ID_PTR=${7}
     local -n QIMSDK_SUPPORTED_TARGETS_PTR=${8}
     local -n QIMSDK_QAIRT_SDK_VERSION_PTR=${9}
+    local -n QIMSDK_QIMSDK_ONNXRUNTIME_COMPILATION_PTR=${10}
 
     local QIMSDK_GST_SOURCES
     local QIMSDK_GST_META
@@ -194,7 +212,8 @@ function qimsdk-docker-build-initialize() {
             QIMSDK_PATH_TO_HEADERS_DIR                                                             \
             QIMSDK_PATH_TO_PKGCONFIG_DIR                                                           \
             QIMSDK_SUPPORTED_TARGETS_PTR                                                           \
-            QIMSDK_QAIRT_SDK_VERSION_PTR
+            QIMSDK_QAIRT_SDK_VERSION_PTR                                                           \
+            QIMSDK_QIMSDK_ONNXRUNTIME_COMPILATION_PTR
 
     local rc=$?
     [ ${rc} -ne 0 ] && {
@@ -269,6 +288,7 @@ function qimsdk-dev-docker-build-image() {
     local QIMSDK_BASE_DIR
     local QIMSDK_SUPPORTED_TARGETS
     local QIMSDK_QAIRT_SDK_VERSION
+    local QIMSDK_ONNXRUNTIME_COMPILATION
 
     local QIMSDK_TMP_FOLDER="${QIMSDK_DOCKER_DIR}/tmp"
     mkdir -p ${QIMSDK_TMP_FOLDER}
@@ -283,7 +303,8 @@ function qimsdk-dev-docker-build-image() {
             HOST_DOCKER_IMAGE_PATH                                                                 \
             QIMSDK_DEVICE_ID                                                                       \
             QIMSDK_SUPPORTED_TARGETS                                                               \
-            QIMSDK_QAIRT_SDK_VERSION
+            QIMSDK_QAIRT_SDK_VERSION                                                               \
+            QIMSDK_ONNXRUNTIME_COMPILATION
 
     local rc=$?
     [ ${rc} -ne 0 ]                                                                             && {
@@ -314,6 +335,7 @@ function qimsdk-dev-docker-build-image() {
             --build-arg QIMSDK_ARG_NO_PROXY=${no_proxy}                                            \
             --build-arg QIMSDK_ARG_SUPPORTED_TARGETS=${QIMSDK_SUPPORTED_TARGETS}                   \
             --build-arg QIMSDK_ARG_QAIRT_SDK_VERSION=${QIMSDK_QAIRT_SDK_VERSION}                   \
+            --build-arg QIMSDK_ARG_ONNXRUNTIME_COMPILATION=${QIMSDK_ONNXRUNTIME_COMPILATION}       \
             --build-arg META_QCOM_HWE_TAG=${META_QCOM_HWE_TAG}                                     \
             --build-arg META_QCOM_QIM_PRODUCT_SDK_TAG=${META_QCOM_QIM_PRODUCT_SDK_TAG}             \
             --progress=plain --target QIMSDK_dev_image                                             \
@@ -343,6 +365,7 @@ function qimsdk-docker-build-image() {
     local QIMSDK_DEVICE_ID
     local QIMSDK_BASE_DIR
     local QIMSDK_QAIRT_SDK_VERSION
+    local QIMSDK_ONNXRUNTIME_COMPILATION
 
     local QIMSDK_TMP_FOLDER="${QIMSDK_DOCKER_DIR}/tmp"
     mkdir -p ${QIMSDK_TMP_FOLDER}
@@ -355,8 +378,8 @@ function qimsdk-docker-build-image() {
             DOCKER_IMAGE_PATH                                                                      \
             QIMSDK_DEVICE_ID                                                                       \
             QIMSDK_SUPPORTED_TARGETS                                                               \
-            QIMSDK_QAIRT_SDK_VERSION
-
+            QIMSDK_QAIRT_SDK_VERSION                                                               \
+            QIMSDK_ONNXRUNTIME_COMPILATION
 
     local rc=$?
     [ ${rc} -ne 0 ]                                                                             && {
@@ -384,6 +407,7 @@ function qimsdk-docker-build-image() {
             --build-arg QIMSDK_ARG_NO_PROXY=${no_proxy}                                            \
             --build-arg QIMSDK_ARG_SUPPORTED_TARGETS=${QIMSDK_SUPPORTED_TARGETS}                   \
             --build-arg QIMSDK_ARG_QAIRT_SDK_VERSION=${QIMSDK_QAIRT_SDK_VERSION}                   \
+            --build-arg QIMSDK_ARG_ONNXRUNTIME_COMPILATION=${QIMSDK_ONNXRUNTIME_COMPILATION}       \
             --build-arg META_QCOM_HWE_TAG=${META_QCOM_HWE_TAG}                                     \
             --build-arg META_QCOM_QIM_PRODUCT_SDK_TAG=${META_QCOM_QIM_PRODUCT_SDK_TAG}             \
             --progress=plain --target qimsdk_device_image_arm64                                    \
