@@ -1151,6 +1151,103 @@ vi /etc/cdi/qimsdk.json
     ...
 ```
 
+Another example is when the Docker container has to be instantiated using a user UID other than 1000 (when working with Ubuntu based platform images). In such cases, you must complete the steps below in order to ensure correct functionality:
+
+***These steps need to be run inside device shell***
+
+```bash
+# Locate the device SoC machine identifier
+$ cat /sys/devices/soc0/machine
+QCS9075
+```
+
+***These steps need to be run inside the qimsdk-debian source tree***
+
+```bash
+# Locate the matching CDI json file for the reported machine and Ubuntu image flavor identifiers
+$ ls cdi | grep -iE QCS9075 | grep desktop
+qcs9075_ubuntu_26.04_desktop_qimsdk.json
+qcs9075_ubuntu_desktop_qimsdk.json
+```
+
+```bash
+# Scan the required CDI json file of interest for any /run/user/1000 entries and edit these by
+# replacing the default user identifier with the desired one, for example:
+vi cdi/qcs9075_ubuntu_desktop_qimsdk.json
+```
+
+```json
+          {
+            "hostPath": "/run/user/1001/wayland-1",
+            "containerPath": "/run/wayland-1",
+            "options": [
+              "rbind",
+              "rw"
+            ]
+          },
+          {
+            "hostPath": "/run/user/1001/pulse/native",
+            "containerPath": "/run/pulse/native",
+            "options": [
+              "rbind",
+              "rw"
+            ]
+          },
+```
+
+```bash
+# Scan the required CDI json file of interest for any '"gid": 1000' entries and edit these by
+# replacing the default gid identifier with the desired one, for example:
+vi cdi/qcs9075_ubuntu_desktop_qimsdk.json
+```
+
+```json
+          {
+            "path": "/dev/dri/renderD128",
+            "fileMode": 0660,
+            "uid": 0,
+            "gid": 1001
+          },
+          {
+            "path": "/dev/dma_heap/qcom,system",
+            "fileMode": 0660,
+            "uid": 0,
+            "gid": 1001
+          },
+          {
+            "path": "/dev/dma_heap/system",
+            "fileMode": 0660,
+            "uid": 0,
+            "gid": 1001
+          },
+          {
+            "path": "/dev/fastrpc-cdsp",
+            "fileMode": 0660,
+            "uid": 0,
+            "gid": 1001
+          },
+          {
+            "path": "/dev/fastrpc-cdsp-secure",
+            "fileMode": 0660,
+            "uid": 0,
+            "gid": 1001
+          },
+          {
+            "path": "/dev/fastrpc-cdsp1",
+            "fileMode": 0660,
+            "uid": 0,
+            "gid": 1001
+          },
+          {
+            "path": "/dev/fastrpc-cdsp1-secure",
+            "fileMode": 0660,
+            "uid": 0,
+            "gid": 1001
+          }
+```
+
+Save the file when ready and upload to the target device.
+
 ```bash
 
 # For any platform — content stored under ${HOME}/Downloads/qimsdk_samples, independent of the OS type
