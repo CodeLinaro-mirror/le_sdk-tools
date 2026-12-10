@@ -7,6 +7,20 @@ RUN sed -Ei 's/^Types: deb$/Types: deb deb-src/'  /etc/apt/sources.list.d/debian
 # Add arm64 to dpkg
 RUN dpkg --add-architecture arm64
 
+# Install wget, gpg, curl and ca-certificates and download qli signing-keys.asc
+RUN DEBIAN_FRONTEND=noninteractive apt-get update                                               && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends wget gpg curl        \
+            ca-certificates                                                                     && \
+    update-ca-certificates                                                                      && \
+    mkdir -p /etc/apt/keyrings                                                                  && \
+    wget -O /etc/apt/keyrings/qli-archive-keyring.asc                                              \
+            https://deb.debusine.qualcomm.com/qualcomm/qli/signing-keys.asc                     && \
+    apt-get clean                                                                               && \
+    rm -rf /var/lib/apt/lists* /var/tmp/*
+
+# Add the QLI Debian archive configuration for build-stage package installation.
+COPY apt/ /etc/apt/
+
 # Packages installed for the native arch, needed to establish the build system:
 #   git cmake wget xz-utils curl gpg
 #   gobject-introspection locales-all ninja-build
@@ -16,17 +30,13 @@ RUN dpkg --add-architecture arm64
 # Build time dependencies for TensorFlow Lite:
 #   libprotobuf-dev:arm64, protobuf-compiler:arm64
 
-# Build time dependencies for FastRPC:
-#   libyaml-dev:arm64, libbsd-dev:arm64
-
 # Installing required apt packages
 RUN apt-get update                                                                              && \
     DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC apt-get install -y --no-install-recommends           \
             ca-certificates git rsync unzip cmake wget xz-utils curl gpg                           \
             gobject-introspection locales-all ninja-build debhelper crossbuild-essential-arm64     \
             binutils-aarch64-linux-gnu pkgconf:arm64 libc6:arm64 libgcc-s1:arm64                   \
-            libstdc++6:arm64 libprotobuf-dev:arm64 protobuf-compiler:arm64                         \
-            libyaml-dev:arm64 libbsd-dev:arm64                                                  && \
+            libstdc++6:arm64 libprotobuf-dev:arm64 protobuf-compiler:arm64                      && \
     update-ca-certificates                                                                      && \
     apt -y upgrade                                                                              && \
     apt-get autoremove -y                                                                       && \
@@ -50,11 +60,13 @@ ENV TFLITE_INSTALL_LIB_DIR=${TFLITE_INSTALL_DIR}/usr/lib
 
 RUN mkdir -p ${TFLITE_INSTALL_LIB_DIR}
 
-# Set up dirs used by fastrpc, comprising of skel binaries for each dsp version
-ENV TFLITE_V66_CDSP_DIR=${TFLITE_INSTALL_DIR}/usr/share/qcom/v66
-ENV TFLITE_V68_CDSP_DIR=${TFLITE_INSTALL_DIR}/usr/share/qcom/v68
-ENV TFLITE_V73_CDSP_DIR=${TFLITE_INSTALL_DIR}/usr/share/qcom/v73
-ENV TFLITE_V75_CDSP_DIR=${TFLITE_INSTALL_DIR}/usr/share/qcom/v75
+# Set up dirs used by fastrpc, comprising of skel binaries for each dsp version.
+# libfastrpc1 from the QLI archive is built with /usr/share/hexagon-dsp as its config base dir and
+# looks up skels in <base>/hexagon/<arch>, the arch being queried from the DSP itself.
+ENV TFLITE_V66_CDSP_DIR=${TFLITE_INSTALL_DIR}/usr/share/hexagon-dsp/hexagon/v66
+ENV TFLITE_V68_CDSP_DIR=${TFLITE_INSTALL_DIR}/usr/share/hexagon-dsp/hexagon/v68
+ENV TFLITE_V73_CDSP_DIR=${TFLITE_INSTALL_DIR}/usr/share/hexagon-dsp/hexagon/v73
+ENV TFLITE_V75_CDSP_DIR=${TFLITE_INSTALL_DIR}/usr/share/hexagon-dsp/hexagon/v75
 RUN mkdir -p ${TFLITE_V66_CDSP_DIR} ${TFLITE_V68_CDSP_DIR} ${TFLITE_V73_CDSP_DIR}                  \
         ${TFLITE_V75_CDSP_DIR}
 
@@ -116,37 +128,6 @@ RUN TFLITE_ABSEIL_CPP_TAG=d38452e1ee03523a208362186fd42248ff2609f6              
 
 # Add CMake redirects
 COPY cmake ${TFLITE_DOWNLOAD_DIR}/cmake
-
-# Build fastrpc
-RUN cd "${TFLITE_DOWNLOAD_DIR}"                                                                 && \
-    git clone --depth 1 https://github.com/quic/fastrpc.git --branch v1.0.8                     && \
-    cd fastrpc                                                                                  && \
-    autoreconf -is                                                                              && \
-    BUILD_ARCH="$(dpkg --print-architecture)"                                                   && \
-    TARGET_ARCH=arm64                                                                           && \
-    TARGET_TRIPLET=aarch64-linux-gnu                                                            && \
-    PREFIX="${TFLITE_INSTALL_DIR}/usr"                                                          && \
-    LIBDIR="${PREFIX}/lib/${TARGET_TRIPLET}"                                                    && \
-    if [ "${BUILD_ARCH}" = "${TARGET_ARCH}" ]; then                                                \
-        CC=gcc                                                                                  && \
-        AR=ar                                                                                   && \
-        RANLIB=ranlib                                                                           && \
-        CONFIGURE_ARGS="";                                                                         \
-    else                                                                                           \
-        CC=${TARGET_TRIPLET}-gcc                                                                && \
-        AR=${TARGET_TRIPLET}-ar                                                                 && \
-        RANLIB=${TARGET_TRIPLET}-ranlib                                                         && \
-        CONFIGURE_ARGS="--host=${TARGET_TRIPLET}";                                                 \
-    fi                                                                                          && \
-    CFLAGS='-UMACHINE_NAME_PATH -DMACHINE_NAME_PATH=\"/run/device-model\"'                         \
-        CC="${CC}" AR="${AR}" RANLIB="${RANLIB}"                                                   \
-        ./configure                                                                                \
-            ${CONFIGURE_ARGS}                                                                      \
-            --prefix="${PREFIX}"                                                                   \
-            --libdir="${LIBDIR}"                                                                && \
-    make -j"${TFLITE_ARG_MAX_JOBS:-$(nproc)}"                                                   && \
-    cp ./src/.libs/libcdsprpc.so* ${TFLITE_INSTALL_DIR}/usr/lib/                                && \
-    aarch64-linux-gnu-strip ${TFLITE_INSTALL_DIR}/usr/lib/libcdsprpc.so*
 
 # QAIRT (QNN SDK): fetch and copy the needed headers and libraries
 ARG TFLITE_ARG_QNP_VERSION
@@ -231,10 +212,9 @@ ENV TFLITE_BASE_DIR=/mnt/work
 ENV TFLITE_INSTALL_DIR=${TFLITE_BASE_DIR}/deploy
 
 # Installing dependencies, needed in order for gst plugins to load succesfully runtime:
-#  fast rpc runtime dependency:   libyaml-0-2:arm64
 RUN apt-get update                                                                              && \
     DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC apt-get install -y --no-install-recommends           \
-            adduser bash-completion nano libyaml-0-2                                            && \
+            adduser bash-completion nano                                                        && \
     apt -y upgrade                                                                              && \
     apt-get autoremove -y                                                                       && \
     apt-get clean                                                                               && \
@@ -263,65 +243,21 @@ RUN apt-get update                                                              
     rm -rf /var/lib/apt/lists* /var/tmp/*                                                       && \
     rm -f /etc/profile.d/qcom-adreno-profile.sh /usr/lib/qcom-adreno-vars.sh
 
-# Create yaml file specifying directories of dsp skel binaries needed for fastrpc
-RUN mkdir -p /usr/share/qcom/conf.d                                                             && \
-    {                                                                                              \
-        echo '# Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.';               \
-        echo '# SPDX-License-Identifier: MIT';                                                     \
-        echo 'machines:';                                                                          \
-        echo '  Qualcomm Technologies, Inc. SDM845 HDK:';                                          \
-        echo '    DSP_LIBRARY_PATH: v66';                                                          \
-        echo '  Qualcomm QCS615 IQ 615 EVK:';                                                      \
-        echo '    DSP_LIBRARY_PATH: v66';                                                          \
-        echo '  Qualcomm Technologies, Inc. QCS615 Ride (IQ-615 Beta EVK):';                       \
-        echo '    DSP_LIBRARY_PATH: v66';                                                          \
-        echo '  Qualcomm Technologies, Inc. Robotics RB3gen2:';                                    \
-        echo '    DSP_LIBRARY_PATH: v68';                                                          \
-        echo '  Qualcomm Technologies, Inc. Robotics RB3gen2 addons vision mezz platform:';        \
-        echo '    DSP_LIBRARY_PATH: v68';                                                          \
-        echo '  Qualcomm Technologies, Inc. Glymur CRD:';                                          \
-        echo '    DSP_LIBRARY_PATH: v68';                                                          \
-        echo '  Qualcomm Technologies, Inc. Kaanapali MTP:';                                       \
-        echo '    DSP_LIBRARY_PATH: v68';                                                          \
-        echo '  Qualcomm Technologies, Inc. QCM6490 IDP:';                                         \
-        echo '    DSP_LIBRARY_PATH: v68';                                                          \
-        echo '  Thundercomm RUBIK Pi 3:';                                                          \
-        echo '    DSP_LIBRARY_PATH: v68';                                                          \
-        echo '  Radxa Dragon Q6A:';                                                                \
-        echo '    DSP_LIBRARY_PATH: v68';                                                          \
-        echo '  Qualcomm Technologies, Inc. Robotics RB5:';                                        \
-        echo '    DSP_LIBRARY_PATH: v68';                                                          \
-        echo '  Qualcomm Technologies, Inc. Lemans EVK:';                                          \
-        echo '    DSP_LIBRARY_PATH: v73';                                                          \
-        echo '  Qualcomm Technologies, Inc. Addons IQ 9075 EVK:';                                  \
-        echo '    DSP_LIBRARY_PATH: v73';                                                          \
-        echo '  Qualcomm Technologies, Inc. Hamoa IoT EVK:';                                       \
-        echo '    DSP_LIBRARY_PATH: v73';                                                          \
-        echo '  Qualcomm Technologies, Inc. Purwa IoT EVK:';                                       \
-        echo '    DSP_LIBRARY_PATH: v73';                                                          \
-        echo '  Qualcomm Technologies, Inc. Shikra CQS EVK:';                                      \
-        echo '    DSP_LIBRARY_PATH: v73';                                                          \
-        echo '  Qualcomm Technologies, Inc. SM8750 MTP:';                                          \
-        echo '    DSP_LIBRARY_PATH: v73';                                                          \
-        echo '  Qualcomm SA8775P Ride:';                                                           \
-        echo '    DSP_LIBRARY_PATH: v73';                                                          \
-        echo '  Qualcomm SA8775P Ride Rev3:';                                                      \
-        echo '    DSP_LIBRARY_PATH: v73';                                                          \
-        echo '  Qualcomm Technologies, Inc. Lemans Ride:';                                         \
-        echo '    DSP_LIBRARY_PATH: v73';                                                          \
-        echo '  Qualcomm Technologies, Inc. Lemans Ride Rev3:';                                    \
-        echo '    DSP_LIBRARY_PATH: v73';                                                          \
-        echo '  Arduino VENTUNO Q:';                                                               \
-        echo '    DSP_LIBRARY_PATH: v75';                                                          \
-        echo '  Qualcomm Technologies, Inc. Monaco EVK:';                                          \
-        echo '    DSP_LIBRARY_PATH: v75';                                                          \
-        echo '  Qualcomm Technologies, Inc. IQ8 8275 Pro SKU EVK:';                                \
-        echo '    DSP_LIBRARY_PATH: v75';                                                          \
-        echo '  Qualcomm Technologies, Inc. Monaco Monza addons:';                                 \
-        echo '    DSP_LIBRARY_PATH: v75';                                                          \
-        echo '  Qualcomm Technologies, Inc. QCS8300 Ride:';                                        \
-        echo '    DSP_LIBRARY_PATH: v75';                                                          \
-    } > /usr/share/qcom/conf.d/hexagon-dsp-binaries.yaml
+# Add the QLI Debian archive configuration for deploy-stage package installation.
+COPY apt/ /etc/apt/
+
+# Reuse the QLI archive signing key fetched in the build stage and install libfastrpc1 from the
+# QLI archive. The QAIRT HTP/DSP stubs record the unversioned 'libcdsprpc.so' as NEEDED, which only
+# libfastrpc-dev ships; a symlink is created instead to keep the dev package out of the image.
+COPY --from=tflite_build /etc/apt/keyrings/qli-archive-keyring.asc                                 \
+            /etc/apt/keyrings/qli-archive-keyring.asc
+RUN DEBIAN_FRONTEND=noninteractive apt-get update                                               && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends                      \
+            libfastrpc1                                                                         && \
+    ln -sf /usr/lib/aarch64-linux-gnu/libcdsprpc.so.1 /usr/lib/aarch64-linux-gnu/libcdsprpc.so  && \
+    apt-get autoremove -y                                                                       && \
+    apt-get clean                                                                               && \
+    rm -rf /var/lib/apt/lists* /var/tmp/*
 
 # Create USER and add to video group for accessing v4ls devices
 RUN addgroup qcom                                                                               && \

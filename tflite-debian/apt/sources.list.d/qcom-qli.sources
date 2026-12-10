@@ -1,0 +1,9 @@
+# Archive for the QTI packages Debian does not carry: qimsdk-smartvenc, qcom-fastcv-binaries,
+# fastrpc. Key fingerprint 3B0B857F27FC68F1394906A46FCA92BE81DFC3C2; apt reads the .asc directly.
+# contrib is required, not decorative: libfastcvopt1 needs libfastrpc1 (>= 1.0.6), main has 1.0.2.
+Types: deb
+URIs: https://deb.debusine.qualcomm.com/qualcomm/qli
+Suites: trixie
+Components: main contrib non-free non-free-firmware
+Enabled: yes
+Signed-By: /etc/apt/keyrings/qli-archive-keyring.asc

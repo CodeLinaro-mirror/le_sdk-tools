@@ -39,22 +39,22 @@ This separation allows for efficient development and cross-compilation on the ho
     3. Install build dependencies:
        - Cross-compilation toolchain (crossbuild-essential-arm64)
        - CMake, Ninja, Git, and other build tools
-       - ARM64 libraries: libprotobuf-dev, libyaml-dev, libbsd-dev
+       - ARM64 libraries: libprotobuf-dev
     4. Clone TensorFlow Lite (v2.16.2) from GitHub
     5. Clone meta-qcom-distro and apply TFLite patches
     6. Clone and build dependencies:
        - Flatbuffers (v23.5.26)
        - Abseil-cpp (compatible with TFLite 2.16)
-    7. Build and install FastRPC library (v1.0.6) for DSP acceleration
-    8. Download and extract QNN SDK (optional, via TFLITE_ARG_QNP_VERSION):
+    7. Download and extract QNN SDK (optional, via TFLITE_ARG_QNP_VERSION):
        - Copy QNN headers to /usr/include
        - Copy QNN libraries for CPU, GPU, HTP, and DSP backends
-       - Copy Hexagon DSP libraries (v66, v68, v73, v75)
-    9. Build TensorFlow Lite with:
+       - Copy Hexagon DSP libraries (v66, v68, v73, v75) to
+         /usr/share/hexagon-dsp/hexagon/<arch>
+    8. Build TensorFlow Lite with:
        - XNNPACK acceleration
        - GPU delegate support
        - Benchmark and label_image tools
-    10. Install compiled binaries to deploy directory
+    9. Install compiled binaries to deploy directory
 
 <div id="tflite_deploy">
 
@@ -62,7 +62,7 @@ This separation allows for efficient development and cross-compilation on the ho
 
     1. Start from ARM64 Debian Trixie Slim
     2. Install runtime dependencies:
-       - libyaml-0-2 (for FastRPC)
+       - libfastrpc1 (FastRPC, from QLI archive)
        - bash-completion, nano (utilities)
     3. Add Qualcomm PPA and install Adreno GPU drivers (qcom-adreno1)
     4. Create 'tflite' user with qcom group membership

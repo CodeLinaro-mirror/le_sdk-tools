@@ -1,0 +1,5 @@
+# Keep qli below the default archive priority of 500: packages that exist only here install
+# normally, anything Debian also ships stays Debian's.
+Package: *
+Pin: release o=Qualcomm,l=qli
+Pin-Priority: 400
