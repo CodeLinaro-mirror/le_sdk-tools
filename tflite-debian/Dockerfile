@@ -1,9 +1,6 @@
 # TensorFlow Lite Development Image for Debian
 FROM debian:trixie-slim AS tflite_build
 
-# Add deb-src for everything
-RUN sed -Ei 's/^Types: deb$/Types: deb deb-src/'  /etc/apt/sources.list.d/debian.sources
-
 # Add arm64 to dpkg
 RUN dpkg --add-architecture arm64
 
@@ -18,7 +15,7 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update                               
     apt-get clean                                                                               && \
     rm -rf /var/lib/apt/lists* /var/tmp/*
 
-# Add the QLI Debian archive configuration for build-stage package installation.
+# Add the QLI Debian archive/Debian backports configuration for build-stage package installation.
 COPY apt/ /etc/apt/
 
 # Packages installed for the native arch, needed to establish the build system:
@@ -211,7 +208,12 @@ FROM --platform=linux/arm64 debian:trixie-slim AS tflite_deploy_arm64
 ENV TFLITE_BASE_DIR=/mnt/work
 ENV TFLITE_INSTALL_DIR=${TFLITE_BASE_DIR}/deploy
 
-# Installing dependencies, needed in order for gst plugins to load succesfully runtime:
+# Add the QLI Debian archive/Debian backports configuration for deploy-stage package installation.
+COPY apt/ /etc/apt/
+COPY --from=tflite_build /etc/apt/keyrings/qli-archive-keyring.asc                                 \
+            /etc/apt/keyrings/qli-archive-keyring.asc
+
+# Installing base runtime dependencies and CA certificates for HTTPS access to the QLI archive
 RUN apt-get update                                                                              && \
     DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC apt-get install -y --no-install-recommends           \
             adduser bash-completion nano ca-certificates                                        && \
@@ -221,9 +223,6 @@ RUN apt-get update                                                              
     apt-get clean                                                                               && \
     rm -rf /var/lib/apt/lists* /var/tmp/*
 
-# Add the QLI Debian archive configuration for deploy-stage package installation.
-COPY apt/ /etc/apt/
-
 # Reuse the QLI archive signing key fetched in the build stage and install QLI archive runtime
 #   packages (libfastrpc1, Adreno).
 # Adreno packages per API:      adreno-common adreno-egl1 adreno-gles1
@@ -231,8 +230,6 @@ COPY apt/ /etc/apt/
 # Adreno depends on:            libgbm-msm1
 # The QAIRT HTP/DSP stubs record the unversioned 'libcdsprpc.so' as NEEDED, which only
 # libfastrpc-dev ships; a symlink is created instead to keep the dev package out of the image.
-COPY --from=tflite_build /etc/apt/keyrings/qli-archive-keyring.asc                                 \
-            /etc/apt/keyrings/qli-archive-keyring.asc
 RUN DEBIAN_FRONTEND=noninteractive apt-get update                                               && \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends                      \
             libfastrpc1                                                                            \

@@ -1,5 +1,6 @@
-# Keep qli below the default archive priority of 500: packages that exist only here install
-# normally, anything Debian also ships stays Debian's.
+# Rank qli above Debian backports (600) and the default archive priority of 500: anything qli
+# ships is taken from here, even when Debian carries a newer version. Kept below 1000 so packages
+# already installed from Debian are never downgraded.
 Package: *
 Pin: release o=Qualcomm,l=qli
-Pin-Priority: 400
+Pin-Priority: 700

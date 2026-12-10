@@ -62,14 +62,14 @@ This separation allows for efficient development and cross-compilation on the ho
 
     1. Start from ARM64 Debian Trixie Slim
     2. Install runtime dependencies:
-       - libfastrpc1 (FastRPC, from QLI archive)
        - bash-completion, nano (utilities), ca-certificates
-    3. Add QLI archive and install Adreno GPU drivers (adreno-* packages, libgbm-msm1)
-    4. Create 'tflite' user with qcom group membership
-    5. Add user to video and kmem groups for device access
-    6. Copy compiled TensorFlow Lite binaries and libraries from build stage
-    7. Set file ownership and increase file descriptor limits
-    8. Switch to non-root 'tflite' user for execution
+    3. Add the QLI Debian archive (apt/ config, signing key reused from build stage)
+    4. Install FastRPC (libfastrpc1) and Adreno GPU drivers (adreno-* packages, libgbm-msm1)
+    5. Create 'tflite' user with qcom group membership
+    6. Add user to video and kmem groups for device access
+    7. Copy compiled TensorFlow Lite binaries and libraries from build stage
+    8. Set file ownership and increase file descriptor limits
+    9. Switch to non-root 'tflite' user for execution
 
 <div id="Workflow">
 
