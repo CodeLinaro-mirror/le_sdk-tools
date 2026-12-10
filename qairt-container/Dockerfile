@@ -139,15 +139,6 @@ RUN sed -i 's/#force_color_prompt=yes/force_color_prompt=yes/g' /root/.bashrc   
     apt-get install -y --no-install-recommends                                                     \
             libatomic1 gpg curl ca-certificates nano libgl1                                     && \
     update-ca-certificates                                                                      && \
-    install -d -m 0700 /var/lib/apt/gnupg                                                       && \
-    install -d -m 0755 /etc/apt/keyrings                                                        && \
-    curl -fsSL "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x33EF0ACBC6FE252590ABBAF21C70EB0C444248D7" | \
-    env GNUPGHOME=/var/lib/apt/gnupg gpg --dearmor                                                 \
-            -o /etc/apt/keyrings/qcom-ppa.gpg                                                   && \
-    echo "deb [signed-by=/etc/apt/keyrings/qcom-ppa.gpg] https://ppa.launchpadcontent.net/ubuntu-qcom-iot/qcom-ppa/ubuntu noble main" \
-    > /etc/apt/sources.list.d/qcom-ppa.list                                                     && \
-    apt update &&                                                                                  \
-    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends qcom-adreno1      && \
     apt-get autoremove -y                                                                       && \
     apt-get clean &&                                                                               \
     rm -rf /var/lib/apt/lists* /tmp/* /var/tmp/*
@@ -157,13 +148,21 @@ COPY apt/ /etc/apt/
 COPY --from=qairt_builder /etc/apt/keyrings/qli-archive-keyring.asc                                \
             /etc/apt/keyrings/qli-archive-keyring.asc
 
-# Reuse the QLI archive signing key fetched in the build stage and install libfastrpc1 from the
-# QLI archive. The QAIRT HTP/DSP stubs record the unversioned 'libcdsprpc.so' as NEEDED, which only
+# Reuse the QLI archive signing key fetched in the build stage and install QLI archive runtime
+#   packages (libfastrpc1, Adreno).
+# Adreno packages per API:      adreno-common adreno-egl1 adreno-gles1
+#                                 adreno-gles2 adreno-vulkan-icd adreno-opencl-icd
+# Adreno depends on:            libgbm-msm1
+# The QAIRT HTP/DSP stubs record the unversioned 'libcdsprpc.so' as NEEDED, which only
 # libfastrpc-dev ships; a symlink is created instead to keep the dev package out of the image.
 RUN DEBIAN_FRONTEND=noninteractive apt-get update                                               && \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends                      \
-            libfastrpc1                                                                         && \
+            libfastrpc1                                                                            \
+            adreno-common adreno-egl1 adreno-gles1 adreno-gles2 adreno-vulkan-icd                  \
+            adreno-opencl-icd libgbm-msm1                                                       && \
     ln -sf /usr/lib/aarch64-linux-gnu/libcdsprpc.so.1 /usr/lib/aarch64-linux-gnu/libcdsprpc.so  && \
+    echo /usr/lib/aarch64-linux-gnu/adreno > /etc/ld.so.conf.d/adreno.conf                      && \
+    ldconfig                                                                                    && \
     apt-get autoremove -y                                                                       && \
     apt-get clean                                                                               && \
     rm -rf /var/lib/apt/lists* /var/tmp/*
@@ -219,7 +218,7 @@ RUN FILES="                                                                     
 RUN chown -R qairt:qcom ${QAIRT_BASE_DIR}
 
 # Environment variables
-ENV OCL_ICD_FILENAMES=/usr/lib/aarch64-linux-gnu/libOpenCL_adreno.so.1
+ENV OCL_ICD_FILENAMES=/usr/lib/aarch64-linux-gnu/adreno/libadreno-OpenCL.so.1
 
 # Add GPU/Vulkan environment initialization
 RUN {                                                                                              \
