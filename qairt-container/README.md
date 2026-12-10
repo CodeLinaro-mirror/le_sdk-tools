@@ -37,14 +37,12 @@ This separation allows for efficient development on the host system while ensuri
 
     1. Start from Debian Trixie
     2. Add ARM64 architecture support to the Debian base image.
-    3. Install required build and cross-compilation dependencies.
-    4. Clone the fastrpc repository.
-    5. Configure build for native or cross-compilation (arm64).
-    6. Build and install fastrpc library.
-    7. Download QAIRT SDK package.
-    8. Extract SDK and copy required header files.
-    9. Copy QNN & SNPE libs.
-    10. Copy DSP (Hexagon) libraries for supported architectures.
+    3. Fetch the QLI archive signing key and configure the QLI apt source.
+    4. Install required build and cross-compilation dependencies.
+    5. Download QAIRT SDK package.
+    6. Extract SDK and copy required header files.
+    7. Copy QNN & SNPE libs.
+    8. Copy DSP (Hexagon) libraries for supported architectures.
 
 <div id="python_builder">
 
@@ -57,12 +55,13 @@ This separation allows for efficient development on the host system while ensuri
 ### qairt_deploy_arm64 (based on arm64 architecture)
 
     1. Set up ARM64 Debian runtime base.
-    2. Install system dependencies and Adreno GPU drivers.
-    3. Configure Python environment and install packages.
-    4. Copy runtime libraries and Python code.
-    5. Create non-root user with required permissions.
-    6. Set ownership, limits, and working directory.
-    7. Switch to non-root user for execution.
+    2. Add the QLI Debian archive (apt/ config, signing key reused from build stage).
+    3. Install FastRPC (libfastrpc1) and system dependencies, plus Adreno GPU drivers.
+    4. Configure Python environment and install packages.
+    5. Copy runtime libraries and Python code.
+    6. Create non-root user with required permissions.
+    7. Set ownership, limits, and working directory.
+    8. Switch to non-root user for execution.
 
 <div id="Workflow">
 
