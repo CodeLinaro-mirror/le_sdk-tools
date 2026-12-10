@@ -1,0 +1,5 @@
+# For binary packages built from these source packages, score the version from
+# Debian backports higher as to get hardware enabled or better hardware support.
+Package: src:mesa:any
+Pin: release n=trixie-backports
+Pin-Priority: 600

@@ -19,7 +19,7 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update                               
     apt-get clean                                                                               && \
     rm -rf /var/lib/apt/lists* /var/tmp/*
 
-# Add the QLI Debian archive configuration for build-stage package installation.
+# Add the QLI Debian archive/Debian backports configuration for build-stage package installation.
 COPY apt/ /etc/apt/
 
 # Installing required apt packages
@@ -131,22 +131,22 @@ ENV QAIRT_INSTALL_DIR=${QAIRT_BASE_DIR}/deploy
 ENV QAIRT_SDK_ROOT=/opt/qcom/qairt
 ENV QAIRT_SDK_PRUNED=${QAIRT_INSTALL_DIR}${QAIRT_SDK_ROOT}
 
+# Add the QLI Debian archive/Debian backports configuration for deploy-stage package installation.
+COPY apt/ /etc/apt/
+COPY --from=qairt_builder /etc/apt/keyrings/qli-archive-keyring.asc                                \
+            /etc/apt/keyrings/qli-archive-keyring.asc
+
 # Install required package
 # libgl1 - Required this dependency for classification sample app
 RUN sed -i 's/#force_color_prompt=yes/force_color_prompt=yes/g' /root/.bashrc                   && \
     apt-get update                                                                              && \
     DEBIAN_FRONTEND=noninteractive                                                                 \
     apt-get install -y --no-install-recommends                                                     \
-            libatomic1 gpg curl ca-certificates nano libgl1                                     && \
+            adduser libatomic1 gpg curl ca-certificates nano libgl1                             && \
     update-ca-certificates                                                                      && \
     apt-get autoremove -y                                                                       && \
     apt-get clean &&                                                                               \
     rm -rf /var/lib/apt/lists* /tmp/* /var/tmp/*
-
-# Add the QLI Debian archive configuration for deploy-stage package installation.
-COPY apt/ /etc/apt/
-COPY --from=qairt_builder /etc/apt/keyrings/qli-archive-keyring.asc                                \
-            /etc/apt/keyrings/qli-archive-keyring.asc
 
 # Reuse the QLI archive signing key fetched in the build stage and install QLI archive runtime
 #   packages (libfastrpc1, Adreno).
