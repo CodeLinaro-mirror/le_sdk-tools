@@ -1,0 +1,107 @@
+{
+  "cdiVersion": "1.1.0",
+  "kind": "qualcomm.com/device",
+  "devices": [
+    {
+      "name": "tflite",
+      "containerEdits": {
+        "deviceNodes": [
+          {
+            "path": "/dev/kgsl-3d0",
+            "fileMode": 0660,
+            "uid": 0,
+            "gid": 1000
+          },
+          {
+            "path": "/dev/dma_heap/system",
+            "fileMode": 0660,
+            "uid": 0,
+            "gid": 1000
+          },
+          {
+            "path": "/dev/fastrpc-cdsp",
+            "fileMode": 0660,
+            "uid": 0,
+            "gid": 1000
+          },
+          {
+            "path": "/dev/fastrpc-cdsp-secure",
+            "fileMode": 0660,
+            "uid": 0,
+            "gid": 1000
+          },
+          {
+            "path": "/dev/fastrpc-cdsp1",
+            "fileMode": 0660,
+            "uid": 0,
+            "gid": 1000
+          },
+          {
+            "path": "/dev/fastrpc-cdsp1-secure",
+            "fileMode": 0660,
+            "uid": 0,
+            "gid": 1000
+          },
+          {
+            "path": "/dev/fastrpc-cdsp2",
+            "fileMode": 0660,
+            "uid": 0,
+            "gid": 1000
+          },
+          {
+            "path": "/dev/fastrpc-cdsp2-secure",
+            "fileMode": 0660,
+            "uid": 0,
+            "gid": 1000
+          },
+          {
+            "path": "/dev/fastrpc-cdsp3",
+            "fileMode": 0660,
+            "uid": 0,
+            "gid": 1000
+          },
+          {
+            "path": "/dev/fastrpc-cdsp3-secure",
+            "fileMode": 0660,
+            "uid": 0,
+            "gid": 1000
+          }
+        ],
+        "mounts": [
+          {
+            "hostPath": "/usr/share/qcom/nord/Qualcomm/SA8797P-Ride/dsp/cdsp/libc++.so.1",
+            "containerPath": "/usr/lib/dsp/cdsp/libc++.so.1",
+            "options": [
+              "rbind",
+              "rw"
+            ]
+          },
+          {
+            "hostPath": "/usr/share/qcom/nord/Qualcomm/SA8797P-Ride/dsp/cdsp/libc++abi.so.1",
+            "containerPath": "/usr/lib/dsp/cdsp/libc++abi.so.1",
+            "options": [
+              "rbind",
+              "rw"
+            ]
+          },
+          {
+            "hostPath": "/usr/share/qcom/nord/Qualcomm/SA8797P-Ride/dsp/cdsp/fastrpc_shell",
+            "containerPath": "/usr/lib/dsp/cdsp/fastrpc_shell",
+            "options": [
+              "rbind",
+              "rw"
+            ]
+          },
+          {
+            "hostPath": "/usr/share/qcom/nord/Qualcomm/SA8797P-Ride/dsp/cdsp/fastrpc_shell_unsigned",
+            "containerPath": "/usr/lib/dsp/cdsp/fastrpc_shell_unsigned",
+            "options": [
+              "rbind",
+              "rw"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
