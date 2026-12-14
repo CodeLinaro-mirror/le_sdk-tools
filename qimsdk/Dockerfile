@@ -426,11 +426,14 @@ ENV QIMSDK_SCRIPTS=${QIMSDK_BASE_DIR}/scripts/
 COPY scripts/dev_image ${QIMSDK_SCRIPTS}
 
 # abseil-cpp as dependency of TfLite: download the source, configure, compile, install and remove
+# Pinned to TF r2.15's abseil revision
 RUN bash -c 'source ${QIMSDK_SCRIPTS}/env_setup.sh                                              && \
         qimsdk-setup-crosscompilation                                                           && \
         git -C ${QIMSDK_DOWNLOAD_DIR} clone https://github.com/abseil/abseil-cpp.git            && \
+        git -C ${QIMSDK_DOWNLOAD_DIR}/abseil-cpp checkout b971ac5250ea8de900eae9f95e06548d14cd95fe && \
         cd ${QIMSDK_DOWNLOAD_DIR}/abseil-cpp && mkdir -p build && cd build                      && \
-        cmake .. && cmake --build . -j && cmake --install .                                     && \
+        cmake -DCMAKE_SYSTEM_PROCESSOR=aarch64 -DCMAKE_SYSTEM_NAME=Linux ..                     && \
+        cmake --build . -j && cmake --install .                                                 && \
         cd ${QIMSDK_DOWNLOAD_DIR} && rm -rf abseil-cpp'
 
 # Add soft link to woarkaround glibconfig.h file install path
