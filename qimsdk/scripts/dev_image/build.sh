@@ -674,6 +674,7 @@ function qimsdk-incremental-build-qti() {
             -DENABLE_GST_PLUGIN_DFS=ON                                                             \
             -DENABLE_GST_PLUGIN_CAMIMGREPROC=ON                                                    \
             -DENABLE_GST_PLUGIN_CAMREPROC=ON                                                       \
+            -DENABLE_GST_PLUGIN_URIDECODEBIN=ON                                                    \
             ${RECIPE_PARSED_FLAGS}                                                              && \
         print-green "${FUNCNAME} completed successfully!"
 }
