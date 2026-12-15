@@ -1,5 +1,5 @@
 {
-    "Qnn_Version": "2.43.0.260128",
+    "Qnn_Version": "2.47.0.260601",
     "Base_Image": "ubuntu:24.04",
     "Target_platform": "klm",
 
