@@ -1,5 +1,5 @@
 {
-    "SNPE_version":"2.34.0.250424",
+    "SNPE_version":"2.47.0.260601",
     "Base_Image": "ubuntu:24.04",
     "Target_platform": "klm",
 
